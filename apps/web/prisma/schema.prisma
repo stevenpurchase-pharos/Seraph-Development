@@ -1,0 +1,252 @@
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "sqlite"
+  url      = env("DATABASE_URL")
+}
+
+enum UserRole {
+  block_management_assistant
+  block_manager
+  inspector
+  senior_staff
+  line_manager
+  onsite_staff
+  third_party
+  admin
+}
+
+enum TestingResponsibility {
+  performer
+  monitor
+}
+
+enum PrimaryTestingMode {
+  in_house
+  third_party
+  block_manager
+  mixed
+}
+
+enum Jurisdiction {
+  england
+  wales
+}
+
+enum DoorSuggestionStatus {
+  pending
+  accepted
+  dismissed
+}
+
+enum FireDoorCategory {
+  common_fd60
+  common_fd30
+  flat_fd60
+  flat_fd30
+  exit_door
+}
+
+enum DoorIdentificationMethod {
+  qr_code
+  rfid_nfc
+  floor_plan
+  manual
+}
+
+enum InspectionOutcome {
+  pass
+  fail
+  advisory
+}
+
+enum CheckResult {
+  pass
+  fail
+  na
+  not_checked
+}
+
+enum ReminderStatus {
+  pending
+  sent
+  dismissed
+}
+
+model Organization {
+  id        String   @id @default(cuid())
+  name      String
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+  users     User[]
+  buildings Building[]
+}
+
+model User {
+  id             String       @id @default(cuid())
+  email          String       @unique
+  passwordHash   String
+  name           String
+  role           UserRole     @default(inspector)
+  jobTitle       String?
+  organizationId String
+  organization   Organization @relation(fields: [organizationId], references: [id])
+  lineManagerId  String?
+  lineManager    User?        @relation("LineManagerTeam", fields: [lineManagerId], references: [id])
+  teamMembers    User[]       @relation("LineManagerTeam")
+  inspections    Inspection[]
+  managedBuildings     Building[] @relation("BlockManager")
+  assistedBuildings    Building[] @relation("BlockManagementAssistant")
+  buildingAssignments  BuildingAssignment[]
+  assignedReminders    Reminder[] @relation("ReminderAssignee")
+  archivedAt     DateTime?
+  createdAt      DateTime     @default(now())
+  updatedAt      DateTime     @updatedAt
+}
+
+model BuildingAssignment {
+  id                  String   @id @default(cuid())
+  userId              String
+  user                User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  buildingId          String
+  building            Building @relation(fields: [buildingId], references: [id], onDelete: Cascade)
+  canPerformTesting   Boolean  @default(false)
+  canMonitorTesting   Boolean  @default(false)
+  jobTitle            String?
+  createdAt           DateTime @default(now())
+
+  @@unique([userId, buildingId])
+}
+
+model Building {
+  id                         String       @id @default(cuid())
+  name                       String
+  addressLine1               String
+  addressLine2               String?
+  city                       String
+  county                     String?
+  postcode                   String
+  country                    String       @default("England")
+  jurisdiction               Jurisdiction
+  jurisdictionOverride       Boolean      @default(false)
+  photoPath                  String?
+  photoSource                String?
+  organizationId             String
+  organization               Organization @relation(fields: [organizationId], references: [id])
+  blockManagerId             String?
+  blockManager               User?        @relation("BlockManager", fields: [blockManagerId], references: [id])
+  blockManagementAssistantId String?
+  blockManagementAssistant   User?        @relation("BlockManagementAssistant", fields: [blockManagementAssistantId], references: [id])
+  primaryTestingMode         PrimaryTestingMode @default(mixed)
+  assignments                BuildingAssignment[]
+  floorPlans                 FloorPlan[]
+  fireDoors                  FireDoor[]
+  createdAt                  DateTime     @default(now())
+  updatedAt                  DateTime     @updatedAt
+}
+
+model FloorPlan {
+  id         String     @id @default(cuid())
+  buildingId String
+  building   Building   @relation(fields: [buildingId], references: [id], onDelete: Cascade)
+  name       String
+  floorLevel String
+  imagePath  String
+  sortOrder  Int        @default(0)
+  width      Int        @default(1000)
+  height     Int        @default(800)
+  scanStatus String?
+  fireDoors  FireDoor[]
+  doorSuggestions FireDoorSuggestion[]
+  createdAt  DateTime   @default(now())
+}
+
+model FireDoorSuggestion {
+  id          String               @id @default(cuid())
+  floorPlanId String
+  floorPlan   FloorPlan            @relation(fields: [floorPlanId], references: [id], onDelete: Cascade)
+  buildingId  String
+  planX       Float
+  planY       Float
+  doorType    FireDoorCategory
+  label       String?
+  confidence  Float?
+  status      DoorSuggestionStatus @default(pending)
+  createdAt   DateTime             @default(now())
+}
+
+model FireDoor {
+  id                   String                   @id @default(cuid())
+  doorRef              String
+  buildingId           String
+  building             Building                 @relation(fields: [buildingId], references: [id], onDelete: Cascade)
+  locationDescription  String
+  identificationMethod DoorIdentificationMethod
+  qrCode               String?                  @unique
+  rfidTag              String?                  @unique
+  floorPlanId          String?
+  floorPlan            FloorPlan?               @relation(fields: [floorPlanId], references: [id])
+  planX                Float?
+  planY                Float?
+  doorCategory         FireDoorCategory?
+  inspections          Inspection[]
+  reminders            Reminder[]
+  createdAt            DateTime                 @default(now())
+  updatedAt            DateTime                 @updatedAt
+
+  @@unique([buildingId, doorRef])
+}
+
+model Inspection {
+  id              String            @id @default(cuid())
+  fireDoorId      String
+  fireDoor        FireDoor          @relation(fields: [fireDoorId], references: [id], onDelete: Cascade)
+  inspectorId     String
+  inspector       User              @relation(fields: [inspectorId], references: [id])
+  jurisdiction    Jurisdiction
+  startedAt       DateTime
+  completedAt     DateTime?
+  latitude        Float?
+  longitude       Float?
+  gpsAccuracy     Float?
+  outcome         InspectionOutcome?
+  notes           String?
+  checkResults    InspectionCheck[]
+  photos          InspectionPhoto[]
+  createdAt       DateTime          @default(now())
+}
+
+model InspectionCheck {
+  id           String       @id @default(cuid())
+  inspectionId String
+  inspection   Inspection   @relation(fields: [inspectionId], references: [id], onDelete: Cascade)
+  itemId       String
+  result       CheckResult
+  notes        String?
+}
+
+model InspectionPhoto {
+  id           String     @id @default(cuid())
+  inspectionId String
+  inspection   Inspection @relation(fields: [inspectionId], references: [id], onDelete: Cascade)
+  filePath     String
+  caption      String?
+  latitude     Float?
+  longitude    Float?
+  takenAt      DateTime   @default(now())
+}
+
+model Reminder {
+  id               String         @id @default(cuid())
+  fireDoorId       String
+  fireDoor         FireDoor       @relation(fields: [fireDoorId], references: [id], onDelete: Cascade)
+  dueAt            DateTime
+  remindAt         DateTime
+  status           ReminderStatus @default(pending)
+  sentAt           DateTime?
+  assignedToUserId String?
+  assignedToUser   User?          @relation("ReminderAssignee", fields: [assignedToUserId], references: [id])
+  createdAt        DateTime       @default(now())
+}

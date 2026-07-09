@@ -1,0 +1,47 @@
+{
+  "expo": {
+    "name": "Pharos Fire Doors",
+    "slug": "pharos-fire-doors",
+    "version": "1.0.0",
+    "orientation": "portrait",
+    "scheme": "pharos",
+    "userInterfaceStyle": "automatic",
+    "newArchEnabled": true,
+    "ios": {
+      "supportsTablet": true,
+      "bundleIdentifier": "com.pharos.firedoors",
+      "infoPlist": {
+        "NSCameraUsageDescription": "Take photos of fire doors during inspections",
+        "NSLocationWhenInUseUsageDescription": "Record GPS location of inspections for compliance records",
+        "NFCReaderUsageDescription": "Scan RFID/NFC tags embedded in fire doors"
+      }
+    },
+    "android": {
+      "adaptiveIcon": {
+        "backgroundColor": "#0f1419"
+      },
+      "package": "com.pharos.firedoors",
+      "permissions": [
+        "CAMERA",
+        "ACCESS_FINE_LOCATION",
+        "ACCESS_COARSE_LOCATION",
+        "NFC"
+      ]
+    },
+    "plugins": [
+      "expo-router",
+      [
+        "expo-camera",
+        {
+          "cameraPermission": "Allow Pharos to take inspection photos"
+        }
+      ],
+      [
+        "expo-location",
+        {
+          "locationWhenInUsePermission": "Allow Pharos to record inspection GPS location"
+        }
+      ]
+    ]
+  }
+}

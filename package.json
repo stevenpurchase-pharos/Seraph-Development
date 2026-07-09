@@ -1,0 +1,28 @@
+{
+  "name": "pharos-fire-doors",
+  "private": true,
+  "workspaces": [
+    "apps/*",
+    "packages/*"
+  ],
+  "scripts": {
+    "dev": "turbo dev",
+    "dev:web": "npm run dev --workspace=@pharos/web",
+    "dev:mobile": "npm run start --workspace=@pharos/mobile",
+    "show-qr": "npm run show-qr --workspace=@pharos/mobile",
+    "build": "turbo build",
+    "lint": "turbo lint",
+    "db:generate": "npm run db:generate --workspace=@pharos/web",
+    "db:push": "npm run db:push --workspace=@pharos/web",
+    "db:seed": "npm run db:seed --workspace=@pharos/web"
+  },
+  "devDependencies": {
+    "turbo": "^2.3.3",
+    "typescript": "^5.7.2"
+  },
+  "overrides": {
+    "react": "19.1.0",
+    "react-dom": "19.1.0",
+    "react-native": "0.81.5"
+  }
+}

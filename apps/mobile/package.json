@@ -1,0 +1,10 @@
+{
+  "name": "@pharos-hr/mobile",
+  "private": true,
+  "version": "0.0.1",
+  "scripts": {
+    "start": "echo \"Mobile app scaffold — Expo app coming next\"",
+    "build": "echo \"No build yet\"",
+    "lint": "echo \"No lint yet\""
+  }
+}

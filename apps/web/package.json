@@ -1,0 +1,10 @@
+{
+  "name": "@pharos-hr/web",
+  "private": true,
+  "version": "0.0.1",
+  "scripts": {
+    "dev": "echo \"Web app scaffold — Next.js portal coming next\"",
+    "build": "echo \"No build yet\"",
+    "lint": "echo \"No lint yet\""
+  }
+}

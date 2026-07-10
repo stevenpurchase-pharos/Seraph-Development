@@ -1,0 +1,15 @@
+node_modules
+.next
+dist
+.turbo
+.env
+.env.local
+*.db
+*.db-journal
+.expo
+ios
+android
+.DS_Store
+uploads
+*.log
+.DS_Store

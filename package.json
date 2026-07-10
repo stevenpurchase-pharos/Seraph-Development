@@ -1,0 +1,19 @@
+{
+  "name": "pharos-hr",
+  "private": true,
+  "workspaces": [
+    "apps/*",
+    "packages/*"
+  ],
+  "scripts": {
+    "dev": "turbo dev",
+    "dev:web": "npm run dev --workspace=@pharos-hr/web",
+    "dev:mobile": "npm run start --workspace=@pharos-hr/mobile",
+    "build": "turbo build",
+    "lint": "turbo lint"
+  },
+  "devDependencies": {
+    "turbo": "^2.3.3",
+    "typescript": "^5.7.2"
+  }
+}

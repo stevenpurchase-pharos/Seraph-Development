@@ -1,63 +1,59 @@
 # Pharos HR
 
-Multi-tenant HR platform for Pharos and partner businesses. Supports absence management, contract templates with pro-rata holiday, TOIL, mileage claims with site awareness, management hierarchies, and lone working — with web and mobile access.
+Multi-tenant, white-label HR platform for Pharos and partner businesses.
+
+## What’s in this MVP
+
+- Multi-company tenants with per-org branding (colours, legal/trading names)
+- Leave year configurable per company (Pharos: **1 April – 31 March**)
+- Roles: employee → manager → senior manager → HR admin → org admin
+- Manager hierarchy with team visibility
+- Contract templates + pro-rata holiday calculation
+- Absence requests (sickness, duvet day, unpaid, parental, annual, TOIL) + approvals
+- Demo second tenant (**Northline**) to show white-label
 
 ## Architecture
 
 ```
 pharos-hr/
-├── apps/
-│   ├── web/          Next.js admin + employee portal
-│   └── mobile/       Expo React Native employee/manager app
-└── packages/
-    └── shared/       Leave rules, types, policy helpers
+├── apps/web          Next.js portal (port 3001)
+├── apps/mobile       Expo app (scaffold — next)
+└── packages/shared   Leave maths, roles, shared types
 ```
 
-| Platform | Purpose |
-|----------|---------|
-| **Web** | HR admin, contracts, approvals, org hierarchy, reporting |
-| **Mobile** | Absence/TOIL/mileage claims, site-aware tracking, lone working |
-
-## Planned modules
-
-- Employee records & manager hierarchy
-- Contract templates + pro-rata holiday calculation
-- Absence types (sickness, duvet day, unpaid, parental, annual)
-- TOIL claim → balance → book time off
-- Sites, mileage claims, dwell / off-site alerts
-- Lone working check-ins and escalation
-- Multi-tenant organisations (internal group first, then external customers)
-
 ## Quick start
-
-### Prerequisites
-
-- Node.js 20+
-- npm 10+
-
-### Install
 
 ```bash
 cd pharos-hr
 npm install
-```
-
-### Run web
-
-```bash
+npm run db:push
+npm run db:seed
 npm run dev:web
 ```
 
-### Run mobile
+Open http://localhost:3001
 
-```bash
-npm run dev:mobile
-```
+### Demo accounts (password `demo1234`)
+
+| Email | Role / tenant |
+|-------|----------------|
+| admin@pharos.demo | Org admin — Pharos Provisions Ltd t/a Pharos |
+| senior@pharos.demo | Senior manager |
+| manager@pharos.demo | Manager |
+| employee@pharos.demo | Employee |
+| hr@pharos.demo | HR admin |
+| parttime@pharos.demo | Part-time employee (0.6 FTE) |
+| admin@northline.demo | Org admin — Northline (different brand + Jan leave year) |
+
+## Google Cloud
+
+Local development uses SQLite (same approach as fire doors).
+
+The existing GCP project **`fire-doors-502013`** is for fire door inspections. Pharos HR should use a **separate** GCP project when you deploy (Cloud Run + Cloud SQL). Ask to wire that when ready.
 
 ## GitHub
 
-- Repository: [d702u8/Pharos-HR](https://github.com/d702u8/Pharos-HR) (temporary owner; transfer to a Pharos/Seraph org later)
-- Related: [stevenpurchase-pharos/Pharos](https://github.com/stevenpurchase-pharos/Pharos) (fire door inspections)
+- https://github.com/d702u8/Pharos-HR (transfer to a Pharos org later)
 
 ## Licence
 

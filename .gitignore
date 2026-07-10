@@ -12,4 +12,5 @@ android
 .DS_Store
 uploads
 *.log
-.DS_Store
+apps/web/prisma/dev.db
+apps/web/prisma/dev.db-journal

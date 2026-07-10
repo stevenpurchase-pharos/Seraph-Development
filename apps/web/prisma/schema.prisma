@@ -1,0 +1,155 @@
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "sqlite"
+  url      = env("DATABASE_URL")
+}
+
+enum UserRole {
+  employee
+  manager
+  senior_manager
+  hr_admin
+  org_admin
+}
+
+enum AbsenceType {
+  sickness
+  duvet_day
+  unpaid_leave
+  parental_leave
+  annual_leave
+  toil
+}
+
+enum AbsenceStatus {
+  pending
+  approved
+  rejected
+  cancelled
+}
+
+enum ToilEntryType {
+  claim
+  booking
+  adjustment
+}
+
+model Organization {
+  id                  String   @id @default(cuid())
+  /// Registered company name
+  legalName           String
+  /// Trading name if different
+  tradingAs           String?
+  /// Product-facing brand shown in the app chrome
+  brandName           String
+  slug                String   @unique
+  primaryColor        String   @default("#0B3D4A")
+  accentColor         String   @default("#2EC4B6")
+  logoPath            String?
+  /// Leave year start (1–12). Pharos = 4 (April)
+  leaveYearStartMonth Int      @default(4)
+  leaveYearStartDay   Int      @default(1)
+  /// Default full-time holiday entitlement (days)
+  defaultFullTimeDays Float    @default(28)
+  createdAt           DateTime @default(now())
+  updatedAt           DateTime @updatedAt
+
+  users              User[]
+  contractTemplates  ContractTemplate[]
+  absenceRequests    AbsenceRequest[]
+  toilEntries        ToilEntry[]
+}
+
+model User {
+  id             String       @id @default(cuid())
+  email          String       @unique
+  passwordHash   String
+  name           String
+  role           UserRole     @default(employee)
+  jobTitle       String?
+  organizationId String
+  organization   Organization @relation(fields: [organizationId], references: [id])
+  managerId      String?
+  manager        User?        @relation("ManagerTeam", fields: [managerId], references: [id])
+  teamMembers    User[]       @relation("ManagerTeam")
+  startDate      DateTime?
+  fte            Float        @default(1)
+  archivedAt     DateTime?
+  createdAt      DateTime     @default(now())
+  updatedAt      DateTime     @updatedAt
+
+  contract           EmployeeContract?
+  absenceRequests    AbsenceRequest[]  @relation("AbsenceEmployee")
+  decidedAbsences    AbsenceRequest[]  @relation("AbsenceDecider")
+  toilEntries        ToilEntry[]
+}
+
+model ContractTemplate {
+  id                  String       @id @default(cuid())
+  organizationId      String
+  organization        Organization @relation(fields: [organizationId], references: [id], onDelete: Cascade)
+  name                String
+  description         String?
+  defaultFullTimeDays Float        @default(28)
+  defaultFte          Float        @default(1)
+  bodyMarkdown        String
+  createdAt           DateTime     @default(now())
+  updatedAt           DateTime     @updatedAt
+
+  contracts EmployeeContract[]
+}
+
+model EmployeeContract {
+  id                 String            @id @default(cuid())
+  userId             String            @unique
+  user               User              @relation(fields: [userId], references: [id], onDelete: Cascade)
+  templateId         String?
+  template           ContractTemplate? @relation(fields: [templateId], references: [id])
+  fullTimeDays       Float
+  fte                Float             @default(1)
+  startDate          DateTime
+  workingPattern     String?
+  extraClauses       String?
+  /// Snapshot of calculated pro-rata for current leave year at last save
+  proRataHolidayDays Float
+  createdAt          DateTime          @default(now())
+  updatedAt          DateTime          @updatedAt
+}
+
+model AbsenceRequest {
+  id             String        @id @default(cuid())
+  organizationId String
+  organization   Organization  @relation(fields: [organizationId], references: [id], onDelete: Cascade)
+  employeeId     String
+  employee       User          @relation("AbsenceEmployee", fields: [employeeId], references: [id], onDelete: Cascade)
+  type           AbsenceType
+  status         AbsenceStatus @default(pending)
+  startDate      DateTime
+  endDate        DateTime
+  days           Float
+  reason         String?
+  decidedById    String?
+  decidedBy      User?         @relation("AbsenceDecider", fields: [decidedById], references: [id])
+  decidedAt      DateTime?
+  decisionNote   String?
+  createdAt      DateTime      @default(now())
+  updatedAt      DateTime      @updatedAt
+}
+
+model ToilEntry {
+  id             String        @id @default(cuid())
+  organizationId String
+  organization   Organization  @relation(fields: [organizationId], references: [id], onDelete: Cascade)
+  employeeId     String
+  employee       User          @relation(fields: [employeeId], references: [id], onDelete: Cascade)
+  entryType      ToilEntryType
+  hours          Float
+  /// Positive for claims, negative for bookings (stored signed)
+  note           String?
+  status         AbsenceStatus @default(pending)
+  workedAt       DateTime?
+  createdAt      DateTime      @default(now())
+}

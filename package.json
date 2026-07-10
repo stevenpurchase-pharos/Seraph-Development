@@ -10,10 +10,17 @@
     "dev:web": "npm run dev --workspace=@pharos-hr/web",
     "dev:mobile": "npm run start --workspace=@pharos-hr/mobile",
     "build": "turbo build",
-    "lint": "turbo lint"
+    "lint": "turbo lint",
+    "db:generate": "npm run db:generate --workspace=@pharos-hr/web",
+    "db:push": "npm run db:push --workspace=@pharos-hr/web",
+    "db:seed": "npm run db:seed --workspace=@pharos-hr/web"
   },
   "devDependencies": {
     "turbo": "^2.3.3",
     "typescript": "^5.7.2"
+  },
+  "overrides": {
+    "react": "19.1.0",
+    "react-dom": "19.1.0"
   }
 }

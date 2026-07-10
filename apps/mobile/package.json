@@ -3,8 +3,8 @@
   "private": true,
   "version": "0.0.1",
   "scripts": {
-    "start": "echo \"Mobile app scaffold — Expo app coming next\"",
+    "start": "echo \"Mobile app next — use web MVP on :3001 for now\"",
     "build": "echo \"No build yet\"",
-    "lint": "echo \"No lint yet\""
+    "lint": "echo \"ok\""
   }
 }

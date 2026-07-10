@@ -56,9 +56,8 @@ npm run dev:mobile
 
 ## GitHub
 
-- Account: [stevenpurchase-pharos](https://github.com/stevenpurchase-pharos)
-- Repository: [Pharos-HR](https://github.com/stevenpurchase-pharos/Pharos-HR)
-- Related: [Pharos](https://github.com/stevenpurchase-pharos/Pharos) (fire door inspections)
+- Repository: [d702u8/Pharos-HR](https://github.com/d702u8/Pharos-HR) (temporary owner; transfer to a Pharos/Seraph org later)
+- Related: [stevenpurchase-pharos/Pharos](https://github.com/stevenpurchase-pharos/Pharos) (fire door inspections)
 
 ## Licence
 

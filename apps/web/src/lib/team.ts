@@ -1,4 +1,6 @@
 import { prisma } from "./db";
+import { roleAtLeast, type UserRole } from "@pharos-hr/shared";
+import type { SessionUser } from "./auth";
 
 /** Returns user ids in the manager's reporting tree (direct + nested). */
 export async function getTeamMemberIds(
@@ -26,4 +28,17 @@ export async function getTeamMemberIds(
     for (const child of children.get(id) ?? []) stack.push(child);
   }
   return result;
+}
+
+/** Whether the viewer may open this person's details page. */
+export async function canViewPerson(
+  session: SessionUser,
+  personId: string
+): Promise<boolean> {
+  if (session.id === personId) return true;
+  if (roleAtLeast(session.role as UserRole, "hr_admin")) return true;
+  if (!roleAtLeast(session.role as UserRole, "manager")) return false;
+
+  const teamIds = await getTeamMemberIds(session.id, session.organizationId);
+  return teamIds.includes(personId);
 }

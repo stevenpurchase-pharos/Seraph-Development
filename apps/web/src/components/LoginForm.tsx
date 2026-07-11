@@ -9,6 +9,8 @@ const demos = [
   { email: "manager@pharos.demo", label: "Pharos — Manager" },
   { email: "employee@pharos.demo", label: "Pharos — Employee" },
   { email: "hr@pharos.demo", label: "Pharos — HR admin" },
+  { email: "compressed@pharos.demo", label: "Pharos — Compressed week" },
+  { email: "software@pharos.demo", label: "Pharos — Software user only" },
   { email: "admin@northline.demo", label: "Northline — Org admin (white-label)" },
 ];
 

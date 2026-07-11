@@ -4,6 +4,7 @@ import {
   calculateProRataHoliday,
   getLeaveYearBounds,
 } from "@pharos-hr/shared";
+import { syncBankHolidayDeductions } from "../src/lib/bankHolidays";
 
 const prisma = new PrismaClient();
 
@@ -99,7 +100,15 @@ This agreement is between **{{legalName}}** (t/a {{tradingAs}}) and **{{employee
     jobTitle?: string;
     fte?: number;
     startDate?: Date;
+    isEmployee?: boolean;
+    workingPatternType?: "monday_friday" | "compressed_week" | "hourly" | "custom";
+    workDaysMask?: string;
+    compressedDayOff?: number | null;
+    hoursPerDay?: number | null;
+    hoursPerWeek?: number | null;
+    worksBankHolidays?: boolean;
   }) {
+    const isEmployee = data.isEmployee ?? true;
     return prisma.user.upsert({
       where: { email: data.email },
       update: {
@@ -111,6 +120,13 @@ This agreement is between **{{legalName}}** (t/a {{tradingAs}}) and **{{employee
         startDate: data.startDate ?? null,
         organizationId: data.organizationId,
         passwordHash,
+        isEmployee,
+        workingPatternType: data.workingPatternType ?? "monday_friday",
+        workDaysMask: data.workDaysMask ?? "0,1,1,1,1,1,0",
+        compressedDayOff: data.compressedDayOff ?? null,
+        hoursPerDay: data.hoursPerDay ?? null,
+        hoursPerWeek: data.hoursPerWeek ?? (data.fte ? data.fte * 37.5 : 37.5),
+        worksBankHolidays: data.worksBankHolidays ?? false,
       },
       create: {
         id: data.id,
@@ -123,6 +139,13 @@ This agreement is between **{{legalName}}** (t/a {{tradingAs}}) and **{{employee
         fte: data.fte ?? 1,
         startDate: data.startDate ?? null,
         organizationId: data.organizationId,
+        isEmployee,
+        workingPatternType: data.workingPatternType ?? "monday_friday",
+        workDaysMask: data.workDaysMask ?? "0,1,1,1,1,1,0",
+        compressedDayOff: data.compressedDayOff ?? null,
+        hoursPerDay: data.hoursPerDay ?? null,
+        hoursPerWeek: data.hoursPerWeek ?? (data.fte ? data.fte * 37.5 : 37.5),
+        worksBankHolidays: data.worksBankHolidays ?? false,
       },
     });
   }
@@ -168,6 +191,10 @@ This agreement is between **{{legalName}}** (t/a {{tradingAs}}) and **{{employee
     jobTitle: "Site Operative",
     fte: 1,
     startDate: new Date("2025-07-01"),
+    workingPatternType: "monday_friday",
+    hoursPerDay: 8,
+    hoursPerWeek: 40,
+    worksBankHolidays: false,
   });
 
   const partTime = await upsertUser({
@@ -180,6 +207,28 @@ This agreement is between **{{legalName}}** (t/a {{tradingAs}}) and **{{employee
     jobTitle: "Administrator",
     fte: 0.6,
     startDate: new Date("2025-10-01"),
+    workingPatternType: "hourly",
+    workDaysMask: "0,1,1,1,0,0,0",
+    hoursPerWeek: 22.5,
+    worksBankHolidays: false,
+  });
+
+  const compressed = await upsertUser({
+    id: "user-pharos-compressed",
+    email: "compressed@pharos.demo",
+    name: "Jamie Frost",
+    role: "employee",
+    organizationId: pharos.id,
+    managerId: manager.id,
+    jobTitle: "Maintenance Lead",
+    fte: 1,
+    startDate: new Date("2024-04-01"),
+    workingPatternType: "compressed_week",
+    compressedDayOff: 5,
+    hoursPerDay: 10,
+    hoursPerWeek: 40,
+    workDaysMask: "0,1,1,1,1,0,0",
+    worksBankHolidays: true,
   });
 
   await upsertUser({
@@ -192,7 +241,18 @@ This agreement is between **{{legalName}}** (t/a {{tradingAs}}) and **{{employee
     startDate: new Date("2023-01-15"),
   });
 
-  for (const u of [employee, partTime, manager, senior, orgAdmin]) {
+  // Software-only account: can use the app, no employee file
+  await upsertUser({
+    id: "user-pharos-software",
+    email: "software@pharos.demo",
+    name: "Platform Support",
+    role: "org_admin",
+    organizationId: pharos.id,
+    jobTitle: "System access only",
+    isEmployee: false,
+  });
+
+  for (const u of [employee, partTime, compressed, manager, senior, orgAdmin]) {
     if (!u.startDate) continue;
     const proRata = calculateProRataHoliday({
       fullTimeDays: 28,
@@ -202,6 +262,15 @@ This agreement is between **{{legalName}}** (t/a {{tradingAs}}) and **{{employee
       leaveYearEnd: leaveBounds.end,
     });
 
+    const patternLabel =
+      u.workingPatternType === "compressed_week"
+        ? "Compressed week"
+        : u.workingPatternType === "hourly"
+          ? "Hourly"
+          : u.fte < 1
+            ? "Part-time"
+            : "Monday–Friday";
+
     await prisma.employeeContract.upsert({
       where: { userId: u.id },
       update: {
@@ -210,7 +279,7 @@ This agreement is between **{{legalName}}** (t/a {{tradingAs}}) and **{{employee
         startDate: u.startDate,
         proRataHolidayDays: proRata,
         templateId: template.id,
-        workingPattern: u.fte < 1 ? "Part-time" : "Monday–Friday",
+        workingPattern: patternLabel,
       },
       create: {
         userId: u.id,
@@ -219,7 +288,7 @@ This agreement is between **{{legalName}}** (t/a {{tradingAs}}) and **{{employee
         fte: u.fte,
         startDate: u.startDate,
         proRataHolidayDays: proRata,
-        workingPattern: u.fte < 1 ? "Part-time" : "Monday–Friday",
+        workingPattern: patternLabel,
         extraClauses: null,
       },
     });
@@ -257,6 +326,37 @@ This agreement is between **{{legalName}}** (t/a {{tradingAs}}) and **{{employee
     },
   });
 
+  await prisma.toilEntry.deleteMany({
+    where: { organizationId: pharos.id },
+  });
+
+  await prisma.toilEntry.create({
+    data: {
+      organizationId: pharos.id,
+      employeeId: employee.id,
+      entryType: "claim",
+      hours: 3,
+      note: "Evening call-out at Riverside House",
+      workedAt: new Date("2026-07-08"),
+      status: "pending",
+    },
+  });
+
+  await prisma.toilEntry.create({
+    data: {
+      organizationId: pharos.id,
+      employeeId: employee.id,
+      entryType: "claim",
+      hours: 4,
+      note: "Weekend boiler emergency",
+      workedAt: new Date("2026-06-28"),
+      status: "approved",
+      outcome: "toil",
+      decidedById: manager.id,
+      decidedAt: new Date("2026-06-29"),
+    },
+  });
+
   await upsertUser({
     id: "user-northline-admin",
     email: "admin@northline.demo",
@@ -266,6 +366,17 @@ This agreement is between **{{legalName}}** (t/a {{tradingAs}}) and **{{employee
     jobTitle: "Managing Director",
     startDate: new Date("2019-01-01"),
   });
+
+  for (const id of [
+    employee.id,
+    partTime.id,
+    compressed.id,
+    manager.id,
+    senior.id,
+    orgAdmin.id,
+  ]) {
+    await syncBankHolidayDeductions(id);
+  }
 
   console.log("Seeded Pharos Provisions Ltd t/a Pharos + Northline demo tenant");
   console.log("Password for all demo users: demo1234");

@@ -22,6 +22,7 @@ enum AbsenceType {
   parental_leave
   annual_leave
   toil
+  bank_holiday
 }
 
 enum AbsenceStatus {
@@ -29,12 +30,25 @@ enum AbsenceStatus {
   approved
   rejected
   cancelled
+  cancellation_pending
 }
 
 enum ToilEntryType {
   claim
   booking
   adjustment
+}
+
+enum ToilOutcome {
+  paid
+  toil
+}
+
+enum WorkingPatternType {
+  monday_friday
+  compressed_week
+  hourly
+  custom
 }
 
 model Organization {
@@ -69,7 +83,10 @@ model User {
   passwordHash   String
   name           String
   role           UserRole     @default(employee)
+  /// False = software-only account (basic profile, no employment record)
+  isEmployee     Boolean      @default(true)
   jobTitle       String?
+  photoPath      String?
   organizationId String
   organization   Organization @relation(fields: [organizationId], references: [id])
   managerId      String?
@@ -77,6 +94,21 @@ model User {
   teamMembers    User[]       @relation("ManagerTeam")
   startDate      DateTime?
   fte            Float        @default(1)
+
+  /// Working pattern (employees)
+  workingPatternType WorkingPatternType @default(monday_friday)
+  /// Comma-separated Mon–Sun flags, e.g. "1,1,1,1,1,0,0"
+  workDaysMask       String             @default("1,1,1,1,1,0,0")
+  /// For compressed week: weekday index 0=Sun … 6=Sat that is the day off
+  compressedDayOff   Int?
+  /// Typical hours per working day (standard / compressed / custom)
+  hoursPerDay        Float?
+  /// Contracted / typical hours worked per week
+  hoursPerWeek       Float?
+  workPatternNotes   String?
+  /// If false, bank holidays are auto-deducted (unless manager removes a day)
+  worksBankHolidays  Boolean            @default(false)
+
   archivedAt     DateTime?
   createdAt      DateTime     @default(now())
   updatedAt      DateTime     @updatedAt
@@ -84,7 +116,9 @@ model User {
   contract           EmployeeContract?
   absenceRequests    AbsenceRequest[]  @relation("AbsenceEmployee")
   decidedAbsences    AbsenceRequest[]  @relation("AbsenceDecider")
-  toilEntries        ToilEntry[]
+  toilEntries        ToilEntry[]       @relation("ToilEmployee")
+  decidedToil        ToilEntry[]       @relation("ToilDecider")
+  bankHolidayOverrides BankHolidayOverride[]
 }
 
 model ContractTemplate {
@@ -137,19 +171,43 @@ model AbsenceRequest {
   decisionNote   String?
   createdAt      DateTime      @default(now())
   updatedAt      DateTime      @updatedAt
+  toilBookings   ToilEntry[]
 }
 
 model ToilEntry {
-  id             String        @id @default(cuid())
+  id             String         @id @default(cuid())
   organizationId String
-  organization   Organization  @relation(fields: [organizationId], references: [id], onDelete: Cascade)
+  organization   Organization   @relation(fields: [organizationId], references: [id], onDelete: Cascade)
   employeeId     String
-  employee       User          @relation(fields: [employeeId], references: [id], onDelete: Cascade)
+  employee       User           @relation("ToilEmployee", fields: [employeeId], references: [id], onDelete: Cascade)
   entryType      ToilEntryType
+  /// Hours claimed (positive) or booked (positive amount; balance uses sign by entryType)
   hours          Float
-  /// Positive for claims, negative for bookings (stored signed)
   note           String?
-  status         AbsenceStatus @default(pending)
+  status         AbsenceStatus  @default(pending)
+  /// Set when a claim is approved: paid overtime or credited to TOIL
+  outcome        ToilOutcome?
   workedAt       DateTime?
-  createdAt      DateTime      @default(now())
+  decidedById    String?
+  decidedBy      User?          @relation("ToilDecider", fields: [decidedById], references: [id])
+  decidedAt      DateTime?
+  /// Linked absence when booking TOIL as time off
+  absenceId      String?
+  absence        AbsenceRequest? @relation(fields: [absenceId], references: [id])
+  createdAt      DateTime       @default(now())
+}
+
+/// Manager marked that this employee worked a bank holiday (no auto deduction)
+model BankHolidayOverride {
+  id          String   @id @default(cuid())
+  userId      String
+  user        User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  /// Calendar date of the bank holiday (local midnight)
+  holidayDate DateTime
+  holidayName String
+  note        String?
+  createdById String?
+  createdAt   DateTime @default(now())
+
+  @@unique([userId, holidayDate])
 }

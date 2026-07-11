@@ -2,13 +2,6 @@ import Link from "next/link";
 import { getSession } from "@/lib/auth";
 import { getOrgBranding, brandingCssVars } from "@/lib/branding";
 
-const links = [
-  { href: "/dashboard", label: "Dashboard" },
-  { href: "/people", label: "People" },
-  { href: "/absences", label: "Absences" },
-  { href: "/settings/branding", label: "Branding" },
-];
-
 export async function AppShell({
   children,
   active,
@@ -21,6 +14,16 @@ export async function AppShell({
 
   const branding = await getOrgBranding(session.organizationId);
   if (!branding) return null;
+
+  const profileHref = `/people/${session.id}`;
+  const links = [
+    { href: "/dashboard", label: "Dashboard" },
+    { href: "/people", label: "People" },
+    { href: profileHref, label: "My profile" },
+    { href: "/absences", label: "Absences" },
+    { href: "/toil", label: "Overtime & TOIL" },
+    { href: "/settings/branding", label: "Branding" },
+  ];
 
   const initial = branding.brandName.slice(0, 1).toUpperCase();
   const legalLine = branding.tradingAs
@@ -36,15 +39,22 @@ export async function AppShell({
           <div className="brand-legal">{legalLine}</div>
         </div>
         <nav className="nav-links">
-          {links.map((link) => (
-            <Link
-              key={link.href}
-              href={link.href}
-              className={active === link.href ? "active" : undefined}
-            >
-              {link.label}
-            </Link>
-          ))}
+          {links.map((link) => {
+            const isActive =
+              active === link.href ||
+              (link.href === "/people" &&
+                active.startsWith("/people/") &&
+                active !== profileHref);
+            return (
+              <Link
+                key={link.href}
+                href={link.href}
+                className={isActive ? "active" : undefined}
+              >
+                {link.label}
+              </Link>
+            );
+          })}
         </nav>
         <div className="sidebar-foot">
           <div>{session.name}</div>

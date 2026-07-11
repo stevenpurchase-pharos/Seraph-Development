@@ -1,3 +1,4 @@
+import Link from "next/link";
 import { redirect } from "next/navigation";
 import { AppShell } from "@/components/AppShell";
 import { getSession } from "@/lib/auth";
@@ -40,9 +41,9 @@ export default async function PeoplePage() {
           <h1>People</h1>
           <p>
             {isHr
-              ? "Everyone in this organisation."
+              ? "Everyone in this organisation — open a person for full details."
               : isManager
-                ? "Your team (filterable hierarchy)."
+                ? "Your team — open anyone for their details page."
                 : "Your profile and contract."}
           </p>
         </div>
@@ -54,6 +55,7 @@ export default async function PeoplePage() {
             <thead>
               <tr>
                 <th>Name</th>
+                <th>Type</th>
                 <th>Role</th>
                 <th>Manager</th>
                 <th>FTE</th>
@@ -65,16 +67,25 @@ export default async function PeoplePage() {
               {people.map((p) => (
                 <tr key={p.id}>
                   <td>
-                    <strong>{p.name}</strong>
+                    <Link href={`/people/${p.id}`}>
+                      <strong>{p.name}</strong>
+                    </Link>
                     <div className="muted">{p.email}</div>
                     {p.jobTitle ? <div className="muted">{p.jobTitle}</div> : null}
                   </td>
+                  <td>
+                    <span className="badge">
+                      {p.isEmployee ? "Employee" : "Software user"}
+                    </span>
+                  </td>
                   <td>{USER_ROLE_LABELS[p.role as UserRole]}</td>
                   <td>{p.manager?.name ?? "—"}</td>
-                  <td>{p.fte}</td>
-                  <td>{p.contract?.proRataHolidayDays ?? "—"}</td>
+                  <td>{p.isEmployee ? p.fte : "—"}</td>
+                  <td>{p.isEmployee ? p.contract?.proRataHolidayDays ?? "—" : "—"}</td>
                   <td>
-                    {p.startDate ? format(p.startDate, "dd MMM yyyy") : "—"}
+                    {p.isEmployee && p.startDate
+                      ? format(p.startDate, "dd MMM yyyy")
+                      : "—"}
                   </td>
                 </tr>
               ))}

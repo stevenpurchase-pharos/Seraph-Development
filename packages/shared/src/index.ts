@@ -6,9 +6,15 @@ export type AbsenceType =
   | "unpaid_leave"
   | "parental_leave"
   | "annual_leave"
-  | "toil";
+  | "toil"
+  | "bank_holiday";
 
-export type AbsenceStatus = "pending" | "approved" | "rejected" | "cancelled";
+export type AbsenceStatus =
+  | "pending"
+  | "approved"
+  | "rejected"
+  | "cancelled"
+  | "cancellation_pending";
 
 export type UserRole =
   | "employee"
@@ -17,6 +23,12 @@ export type UserRole =
   | "hr_admin"
   | "org_admin";
 
+export type WorkingPatternType =
+  | "monday_friday"
+  | "compressed_week"
+  | "hourly"
+  | "custom";
+
 export const ABSENCE_TYPE_LABELS: Record<AbsenceType, string> = {
   sickness: "Sickness",
   duvet_day: "Duvet day",
@@ -24,6 +36,18 @@ export const ABSENCE_TYPE_LABELS: Record<AbsenceType, string> = {
   parental_leave: "Parental leave",
   annual_leave: "Annual leave",
   toil: "TOIL",
+  bank_holiday: "Bank holiday",
+};
+
+export const TOIL_ENTRY_TYPE_LABELS: Record<"claim" | "booking" | "adjustment", string> = {
+  claim: "Overtime claim",
+  booking: "TOIL booking",
+  adjustment: "Adjustment",
+};
+
+export const TOIL_OUTCOME_LABELS: Record<"paid" | "toil", string> = {
+  paid: "Paid overtime",
+  toil: "Credited to TOIL",
 };
 
 export const USER_ROLE_LABELS: Record<UserRole, string> = {
@@ -33,6 +57,23 @@ export const USER_ROLE_LABELS: Record<UserRole, string> = {
   hr_admin: "HR admin",
   org_admin: "Organisation admin",
 };
+
+export const WORKING_PATTERN_LABELS: Record<WorkingPatternType, string> = {
+  monday_friday: "Monday to Friday",
+  compressed_week: "Compressed week (extended hours + day off)",
+  hourly: "Hourly / variable days",
+  custom: "Custom working pattern",
+};
+
+export const WEEKDAY_LABELS = [
+  "Sunday",
+  "Monday",
+  "Tuesday",
+  "Wednesday",
+  "Thursday",
+  "Friday",
+  "Saturday",
+] as const;
 
 /** Role hierarchy for permission checks (higher index = more privilege). */
 export const ROLE_HIERARCHY: UserRole[] = [
@@ -58,11 +99,71 @@ export interface OrganisationBranding {
   leaveYearStartDay: number;
 }
 
+export interface WorkingPatternInput {
+  type: WorkingPatternType;
+  /** Length 7, index 0=Sunday … 6=Saturday */
+  workDays: boolean[];
+  compressedDayOff?: number | null;
+  hoursPerDay?: number | null;
+  hoursPerWeek?: number | null;
+  notes?: string | null;
+}
+
+/** Statuses that block overlapping new absence requests. */
+export const BLOCKING_ABSENCE_STATUSES: AbsenceStatus[] = [
+  "pending",
+  "approved",
+  "cancellation_pending",
+];
+
+export interface BankHoliday {
+  date: string; // YYYY-MM-DD
+  name: string;
+}
+
+/** England & Wales bank holidays (extend as needed). */
+export const UK_BANK_HOLIDAYS: BankHoliday[] = [
+  { date: "2025-01-01", name: "New Year’s Day" },
+  { date: "2025-04-18", name: "Good Friday" },
+  { date: "2025-04-21", name: "Easter Monday" },
+  { date: "2025-05-05", name: "Early May bank holiday" },
+  { date: "2025-05-26", name: "Spring bank holiday" },
+  { date: "2025-08-25", name: "Summer bank holiday" },
+  { date: "2025-12-25", name: "Christmas Day" },
+  { date: "2025-12-26", name: "Boxing Day" },
+  { date: "2026-01-01", name: "New Year’s Day" },
+  { date: "2026-04-03", name: "Good Friday" },
+  { date: "2026-04-06", name: "Easter Monday" },
+  { date: "2026-05-04", name: "Early May bank holiday" },
+  { date: "2026-05-25", name: "Spring bank holiday" },
+  { date: "2026-08-31", name: "Summer bank holiday" },
+  { date: "2026-12-25", name: "Christmas Day" },
+  { date: "2026-12-28", name: "Boxing Day (substitute)" },
+  { date: "2027-01-01", name: "New Year’s Day" },
+  { date: "2027-03-26", name: "Good Friday" },
+  { date: "2027-03-29", name: "Easter Monday" },
+  { date: "2027-05-03", name: "Early May bank holiday" },
+  { date: "2027-05-31", name: "Spring bank holiday" },
+  { date: "2027-08-30", name: "Summer bank holiday" },
+  { date: "2027-12-27", name: "Christmas Day (substitute)" },
+  { date: "2027-12-28", name: "Boxing Day (substitute)" },
+];
+
+export function bankHolidaysInRange(start: Date, end: Date): BankHoliday[] {
+  const from = toDateKey(start);
+  const to = toDateKey(end);
+  return UK_BANK_HOLIDAYS.filter((h) => h.date >= from && h.date < to);
+}
+
+export function toDateKey(date: Date): string {
+  const y = date.getFullYear();
+  const m = String(date.getMonth() + 1).padStart(2, "0");
+  const d = String(date.getDate()).padStart(2, "0");
+  return `${y}-${m}-${d}`;
+}
+
 /**
  * Pro-rata annual holiday entitlement for a leave year.
- * fullTimeDays = contractual full-time entitlement (e.g. 28).
- * fte = fraction of full time (1 = full time, 0.5 = half).
- * If startDate falls mid leave-year, entitlement is scaled by remaining days.
  */
 export function calculateProRataHoliday(input: {
   fullTimeDays: number;
@@ -85,14 +186,12 @@ export function calculateProRataHoliday(input: {
   const remainingMs = leaveYearEnd.getTime() - effectiveStart.getTime();
   const fractionOfYear = Math.min(1, Math.max(0, remainingMs / yearMs));
 
-  // Ignore asOf for entitlement calculation except ensuring employment has started
   if (asOf < startDate) return 0;
 
   const raw = fullTimeDays * fte * fractionOfYear;
-  return Math.round(raw * 2) / 2; // nearest half-day
+  return Math.round(raw * 2) / 2;
 }
 
-/** Current leave year window for an org given leave-year start month/day. */
 export function getLeaveYearBounds(
   leaveYearStartMonth: number,
   leaveYearStartDay: number,
@@ -109,4 +208,123 @@ export function getLeaveYearBounds(
     leaveYearStartDay
   );
   return { start, end };
+}
+
+export function parseLocalDate(isoDate: string): Date | null {
+  const match = /^(\d{4})-(\d{2})-(\d{2})$/.exec(isoDate.trim());
+  if (!match) return null;
+  const year = Number(match[1]);
+  const month = Number(match[2]);
+  const day = Number(match[3]);
+  const date = new Date(year, month - 1, day);
+  if (
+    date.getFullYear() !== year ||
+    date.getMonth() !== month - 1 ||
+    date.getDate() !== day
+  ) {
+    return null;
+  }
+  return date;
+}
+
+export function parseWorkDaysMask(mask: string | null | undefined): boolean[] {
+  const parts = (mask ?? "1,1,1,1,1,0,0").split(",").map((p) => p.trim() === "1");
+  while (parts.length < 7) parts.push(false);
+  return parts.slice(0, 7);
+}
+
+export function formatWorkDaysMask(days: boolean[]): string {
+  const padded = [...days];
+  while (padded.length < 7) padded.push(false);
+  return padded
+    .slice(0, 7)
+    .map((d) => (d ? "1" : "0"))
+    .join(",");
+}
+
+export function defaultWorkDaysForPattern(
+  type: WorkingPatternType,
+  compressedDayOff: number | null = 5
+): boolean[] {
+  if (type === "monday_friday") {
+    return [false, true, true, true, true, true, false];
+  }
+  if (type === "compressed_week") {
+    const off = compressedDayOff ?? 5;
+    return [0, 1, 2, 3, 4, 5, 6].map((d) => d !== 0 && d !== 6 && d !== off);
+  }
+  // hourly + custom default Mon–Fri
+  return [false, true, true, true, true, true, false];
+}
+
+/**
+ * Count inclusive working days between two dates.
+ * Optional excludeDateKeys (YYYY-MM-DD) skips bank holidays etc.
+ */
+export function countWorkingDays(
+  start: Date,
+  end: Date,
+  workDays: boolean[] = [false, true, true, true, true, true, false],
+  excludeDateKeys: string[] = []
+): number {
+  const excluded = new Set(excludeDateKeys);
+  const from = new Date(start.getFullYear(), start.getMonth(), start.getDate());
+  const to = new Date(end.getFullYear(), end.getMonth(), end.getDate());
+  if (from > to) return 0;
+
+  let count = 0;
+  const cursor = new Date(from);
+  while (cursor <= to) {
+    const key = toDateKey(cursor);
+    if (workDays[cursor.getDay()] && !excluded.has(key)) count += 1;
+    cursor.setDate(cursor.getDate() + 1);
+  }
+  return count;
+}
+
+export function datesOverlap(
+  aStart: Date,
+  aEnd: Date,
+  bStart: Date,
+  bEnd: Date
+): boolean {
+  const as = new Date(aStart.getFullYear(), aStart.getMonth(), aStart.getDate()).getTime();
+  const ae = new Date(aEnd.getFullYear(), aEnd.getMonth(), aEnd.getDate()).getTime();
+  const bs = new Date(bStart.getFullYear(), bStart.getMonth(), bStart.getDate()).getTime();
+  const be = new Date(bEnd.getFullYear(), bEnd.getMonth(), bEnd.getDate()).getTime();
+  return as <= be && bs <= ae;
+}
+
+export function describeWorkingPattern(input: {
+  type: WorkingPatternType;
+  workDaysMask: string;
+  compressedDayOff: number | null;
+  hoursPerDay: number | null;
+  hoursPerWeek: number | null;
+  notes?: string | null;
+}): string {
+  const days = parseWorkDaysMask(input.workDaysMask);
+  const dayNames = days
+    .map((on, i) => (on ? WEEKDAY_LABELS[i] : null))
+    .filter(Boolean)
+    .join(", ");
+  const week = input.hoursPerWeek ? ` · ${input.hoursPerWeek}h/week` : "";
+
+  if (input.type === "monday_friday") {
+    const hours = input.hoursPerDay ? ` · ${input.hoursPerDay}h/day` : "";
+    return `Monday–Friday${hours}${week}`;
+  }
+  if (input.type === "compressed_week") {
+    const off =
+      input.compressedDayOff != null
+        ? WEEKDAY_LABELS[input.compressedDayOff]
+        : "one weekday";
+    const hours = input.hoursPerDay ? ` · ${input.hoursPerDay}h on work days` : "";
+    return `Compressed week (off ${off})${hours}${week}`;
+  }
+  if (input.type === "custom") {
+    const hours = input.hoursPerDay ? ` · ${input.hoursPerDay}h/day` : "";
+    return `Custom (${dayNames || "no days"})${hours}${week}`;
+  }
+  return `Hourly (${dayNames || "no usual days"})${week}`;
 }

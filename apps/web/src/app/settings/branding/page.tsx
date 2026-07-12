@@ -35,6 +35,11 @@ export default async function BrandingSettingsPage() {
           leaveYearStartMonth: org.leaveYearStartMonth,
           leaveYearStartDay: org.leaveYearStartDay,
           defaultFullTimeDays: org.defaultFullTimeDays,
+          duvetDaysEnabled: org.duvetDaysEnabled,
+          duvetDaysPerYear: org.duvetDaysPerYear,
+          lastPayrollAt: org.lastPayrollAt
+            ? org.lastPayrollAt.toISOString().slice(0, 10)
+            : "",
         }}
       />
     </AppShell>

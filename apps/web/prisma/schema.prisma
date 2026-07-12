@@ -11,8 +11,17 @@ enum UserRole {
   employee
   manager
   senior_manager
+  payroll
   hr_admin
   org_admin
+}
+
+enum Gender {
+  female
+  male
+  non_binary
+  prefer_not_to_say
+  other
 }
 
 enum AbsenceType {
@@ -68,6 +77,12 @@ model Organization {
   leaveYearStartDay   Int      @default(1)
   /// Default full-time holiday entitlement (days)
   defaultFullTimeDays Float    @default(28)
+  /// Whether duvet days are offered by this organisation
+  duvetDaysEnabled    Boolean  @default(true)
+  /// Annual duvet day entitlement when enabled
+  duvetDaysPerYear    Float    @default(2)
+  /// Last payroll run — paid overtime since this date shows on profiles
+  lastPayrollAt       DateTime?
   createdAt           DateTime @default(now())
   updatedAt           DateTime @updatedAt
 
@@ -75,6 +90,8 @@ model Organization {
   contractTemplates  ContractTemplate[]
   absenceRequests    AbsenceRequest[]
   toilEntries        ToilEntry[]
+  payrollGroups      PayrollGroup[]
+  departments        Department[]
 }
 
 model User {
@@ -93,7 +110,27 @@ model User {
   manager        User?        @relation("ManagerTeam", fields: [managerId], references: [id])
   teamMembers    User[]       @relation("ManagerTeam")
   startDate      DateTime?
+  /// Continuous employment start (may differ from current contract start)
+  continuousEmploymentStart DateTime?
   fte            Float        @default(1)
+
+  /// Personal / contact details
+  dateOfBirth           DateTime?
+  personalEmail         String?
+  workEmail             String?
+  personalMobile        String?
+  workPhone             String?
+  addressLine1          String?
+  addressLine2          String?
+  addressCity           String?
+  addressCounty         String?
+  addressPostcode       String?
+  principalPlaceOfWork  String?
+  gender                Gender?
+  payrollGroupId        String?
+  payrollGroup          PayrollGroup? @relation(fields: [payrollGroupId], references: [id])
+  departmentId          String?
+  department            Department? @relation(fields: [departmentId], references: [id])
 
   /// Working pattern (employees)
   workingPatternType WorkingPatternType @default(monday_friday)
@@ -119,6 +156,34 @@ model User {
   toilEntries        ToilEntry[]       @relation("ToilEmployee")
   decidedToil        ToilEntry[]       @relation("ToilDecider")
   bankHolidayOverrides BankHolidayOverride[]
+}
+
+model PayrollGroup {
+  id             String       @id @default(cuid())
+  organizationId String
+  organization   Organization @relation(fields: [organizationId], references: [id], onDelete: Cascade)
+  name           String
+  code           String?
+  archivedAt     DateTime?
+  createdAt      DateTime     @default(now())
+  updatedAt      DateTime     @updatedAt
+  users          User[]
+
+  @@unique([organizationId, name])
+}
+
+model Department {
+  id             String       @id @default(cuid())
+  organizationId String
+  organization   Organization @relation(fields: [organizationId], references: [id], onDelete: Cascade)
+  name           String
+  code           String?
+  archivedAt     DateTime?
+  createdAt      DateTime     @default(now())
+  updatedAt      DateTime     @updatedAt
+  users          User[]
+
+  @@unique([organizationId, name])
 }
 
 model ContractTemplate {
@@ -163,7 +228,14 @@ model AbsenceRequest {
   status         AbsenceStatus @default(pending)
   startDate      DateTime
   endDate        DateTime
+  /// Working days charged (can be fractional for part-day absences)
   days           Float
+  /// Hours taken when this is a part-day / hours-only absence
+  hours          Float?
+  /// Local start time for part-day absences (HH:mm)
+  startTime      String?
+  /// Local end time for part-day absences (HH:mm)
+  endTime        String?
   reason         String?
   decidedById    String?
   decidedBy      User?         @relation("AbsenceDecider", fields: [decidedById], references: [id])

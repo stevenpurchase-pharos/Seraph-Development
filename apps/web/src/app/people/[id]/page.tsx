@@ -3,25 +3,33 @@ import { notFound, redirect } from "next/navigation";
 import { AppShell } from "@/components/AppShell";
 import { PhotoUpload } from "@/components/PhotoUpload";
 import { WorkingPatternForm } from "@/components/WorkingPatternForm";
+import { PersonalDetailsForm } from "@/components/PersonalDetailsForm";
 import {
   BankHolidaysPanel,
   type BankHolidayRow,
 } from "@/components/BankHolidaysPanel";
 import { AbsenceActions } from "@/components/AbsenceWidgets";
+import { LeaveBalancesPanel } from "@/components/LeaveBalancesPanel";
 import { getSession } from "@/lib/auth";
 import { prisma } from "@/lib/db";
 import { syncBankHolidayDeductions } from "@/lib/bankHolidays";
+import { getLeaveBalances } from "@/lib/leaveBalances";
 import { canViewPerson, getTeamMemberIds } from "@/lib/team";
 import {
   ABSENCE_TYPE_LABELS,
+  GENDER_LABELS,
   USER_ROLE_LABELS,
   bankHolidaysInRange,
+  canManageDepartments,
+  canManagePayroll,
   describeWorkingPattern,
+  formatAbsenceDuration,
   getLeaveYearBounds,
   parseWorkDaysMask,
   roleAtLeast,
   toDateKey,
   type AbsenceType,
+  type Gender,
   type UserRole,
   type WorkingPatternType,
 } from "@pharos-hr/shared";
@@ -55,6 +63,8 @@ export default async function PersonDetailPage({
       contract: { include: { template: true } },
       organization: true,
       bankHolidayOverrides: true,
+      payrollGroup: { select: { id: true, name: true, code: true } },
+      department: { select: { id: true, name: true, code: true } },
       absenceRequests: {
         orderBy: { startDate: "desc" },
         take: 15,
@@ -66,6 +76,8 @@ export default async function PersonDetailPage({
 
   const isOwn = session.id === person.id;
   const canEditProfile = isOwn || roleAtLeast(session.role, "hr_admin");
+  const canEditPayrollGroup = canManagePayroll(session.role);
+  const canEditDepartment = canManageDepartments(session.role);
   const isHr = roleAtLeast(session.role, "hr_admin");
   const isManager = roleAtLeast(session.role, "manager");
   const teamIds = isManager
@@ -74,6 +86,23 @@ export default async function PersonDetailPage({
   const canManageBankHolidays =
     isHr || (isManager && !isOwn && teamIds.includes(person.id));
   const title = isOwn ? "My profile" : person.name;
+
+  const payrollGroups = await prisma.payrollGroup.findMany({
+    where: {
+      organizationId: session.organizationId,
+      archivedAt: null,
+    },
+    orderBy: { name: "asc" },
+    select: { id: true, name: true, code: true },
+  });
+  const departments = await prisma.department.findMany({
+    where: {
+      organizationId: session.organizationId,
+      archivedAt: null,
+    },
+    orderBy: { name: "asc" },
+    select: { id: true, name: true, code: true },
+  });
 
   const patternSummary = describeWorkingPattern({
     type: person.workingPatternType as WorkingPatternType,
@@ -108,6 +137,10 @@ export default async function PersonDetailPage({
     return { ...h, status: "deducted" as const };
   });
 
+  const leaveBalances = person.isEmployee
+    ? await getLeaveBalances(person.id)
+    : null;
+
   return (
     <AppShell active={isOwn ? `/people/${person.id}` : "/people"}>
       <div className="page-header">
@@ -129,6 +162,8 @@ export default async function PersonDetailPage({
           name={person.name}
         />
       </div>
+
+      {leaveBalances ? <LeaveBalancesPanel balances={leaveBalances} /> : null}
 
       <div className="grid" style={{ marginBottom: "1.25rem" }}>
         <div className="card">
@@ -191,6 +226,34 @@ export default async function PersonDetailPage({
                 </dd>
               </div>
               <div>
+                <dt>Continuous employment</dt>
+                <dd>
+                  {person.continuousEmploymentStart
+                    ? format(person.continuousEmploymentStart, "dd MMM yyyy")
+                    : "—"}
+                </dd>
+              </div>
+              <div>
+                <dt>Principal place of work</dt>
+                <dd>{person.principalPlaceOfWork ?? "—"}</dd>
+              </div>
+              <div>
+                <dt>Department</dt>
+                <dd>{person.department?.name ?? "—"}</dd>
+              </div>
+              <div>
+                <dt>Gender</dt>
+                <dd>
+                  {person.gender
+                    ? GENDER_LABELS[person.gender as Gender]
+                    : "—"}
+                </dd>
+              </div>
+              <div>
+                <dt>Payroll group</dt>
+                <dd>{person.payrollGroup?.name ?? "—"}</dd>
+              </div>
+              <div>
                 <dt>FTE</dt>
                 <dd>{person.fte}</dd>
               </div>
@@ -225,6 +288,38 @@ export default async function PersonDetailPage({
 
       {person.isEmployee ? (
         <>
+          <PersonalDetailsForm
+            personId={person.id}
+            canEdit={canEditProfile}
+            canEditPayrollGroup={canEditPayrollGroup}
+            canEditDepartment={canEditDepartment}
+            payrollGroups={payrollGroups}
+            departments={departments}
+            initial={{
+              dateOfBirth: person.dateOfBirth
+                ? format(person.dateOfBirth, "yyyy-MM-dd")
+                : "",
+              gender: person.gender ?? "",
+              payrollGroupId: person.payrollGroupId ?? "",
+              departmentId: person.departmentId ?? "",
+              personalEmail: person.personalEmail ?? "",
+              workEmail: person.workEmail ?? person.email,
+              personalMobile: person.personalMobile ?? "",
+              workPhone: person.workPhone ?? "",
+              addressLine1: person.addressLine1 ?? "",
+              addressLine2: person.addressLine2 ?? "",
+              addressCity: person.addressCity ?? "",
+              addressCounty: person.addressCounty ?? "",
+              addressPostcode: person.addressPostcode ?? "",
+              principalPlaceOfWork: person.principalPlaceOfWork ?? "",
+              continuousEmploymentStart: person.continuousEmploymentStart
+                ? format(person.continuousEmploymentStart, "yyyy-MM-dd")
+                : "",
+              startDate: person.startDate
+                ? format(person.startDate, "yyyy-MM-dd")
+                : "",
+            }}
+          />
           <WorkingPatternForm
             personId={person.id}
             canEdit={canEditProfile}
@@ -284,7 +379,7 @@ export default async function PersonDetailPage({
                 <tr>
                   <th>Type</th>
                   <th>Dates</th>
-                  <th>Working days</th>
+                  <th>Duration</th>
                   <th>Status</th>
                   <th>Actions</th>
                 </tr>
@@ -299,13 +394,20 @@ export default async function PersonDetailPage({
                     <tr key={a.id}>
                       <td>{ABSENCE_TYPE_LABELS[a.type as AbsenceType]}</td>
                       <td>
-                        {format(a.startDate, "dd MMM yyyy")} –{" "}
-                        {format(a.endDate, "dd MMM yyyy")}
+                        {format(a.startDate, "dd MMM yyyy")}
+                        {a.startDate.getTime() !== a.endDate.getTime() ? (
+                          <> – {format(a.endDate, "dd MMM yyyy")}</>
+                        ) : null}
+                        {a.startTime && a.endTime ? (
+                          <div className="muted">
+                            {a.startTime}–{a.endTime}
+                          </div>
+                        ) : null}
                         {a.reason ? (
                           <div className="muted">{a.reason}</div>
                         ) : null}
                       </td>
-                      <td>{a.days}</td>
+                      <td>{formatAbsenceDuration(a.days, a.hours)}</td>
                       <td>
                         <span className={`badge ${a.status}`}>
                           {a.status.replaceAll("_", " ")}

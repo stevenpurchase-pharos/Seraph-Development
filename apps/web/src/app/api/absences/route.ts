@@ -7,6 +7,8 @@ import { getTeamMemberIds } from "@/lib/team";
 import { getToilBalanceHours, roundHours } from "@/lib/toil";
 import {
   countWorkingDays,
+  hoursBetweenTimes,
+  normaliseTime,
   parseLocalDate,
   parseWorkDaysMask,
   roleAtLeast,
@@ -21,8 +23,16 @@ export async function POST(request: Request) {
   const body = await request.json();
   const type = String(body.type ?? "");
   const startDate = parseLocalDate(String(body.startDate ?? ""));
-  const endDate = parseLocalDate(String(body.endDate ?? ""));
+  const partialDay = Boolean(body.partialDay);
+  const endDate = partialDay
+    ? startDate
+    : parseLocalDate(String(body.endDate ?? ""));
   const reason = body.reason ? String(body.reason) : null;
+  const requestedHours = body.hours != null ? Number(body.hours) : null;
+  const startTimeRaw = body.startTime ? String(body.startTime).trim() : "";
+  const endTimeRaw = body.endTime ? String(body.endTime).trim() : "";
+  const startTime = startTimeRaw ? normaliseTime(startTimeRaw) : null;
+  const endTime = endTimeRaw ? normaliseTime(endTimeRaw) : null;
 
   if (!type || !startDate || !endDate) {
     return NextResponse.json({ error: "Invalid absence details" }, { status: 400 });
@@ -33,6 +43,18 @@ export async function POST(request: Request) {
       { status: 400 }
     );
   }
+
+  const org = await prisma.organization.findUniqueOrThrow({
+    where: { id: session.organizationId },
+    select: { duvetDaysEnabled: true },
+  });
+  if (type === "duvet_day" && !org.duvetDaysEnabled) {
+    return NextResponse.json(
+      { error: "Duvet days are not enabled for this organisation" },
+      { status: 400 }
+    );
+  }
+
   if (endDate < startDate) {
     return NextResponse.json(
       { error: "End date must be on or after start date" },
@@ -48,18 +70,67 @@ export async function POST(request: Request) {
     );
   }
 
-  const workDays = parseWorkDaysMask(user.workDaysMask);
-  const excluded = await getExcludedBankHolidayKeys(session.id);
-  const days = countWorkingDays(startDate, endDate, workDays, excluded);
-  if (days <= 0) {
-    return NextResponse.json(
-      { error: "No working days in that date range for your working pattern" },
-      { status: 400 }
-    );
+  const dayHours =
+    user.hoursPerDay && user.hoursPerDay > 0 ? user.hoursPerDay : 7.5;
+
+  let days: number;
+  let hours: number | null = null;
+
+  if (partialDay) {
+    if (!startTime || !endTime) {
+      return NextResponse.json(
+        { error: "Part-day absences need a from and to time" },
+        { status: 400 }
+      );
+    }
+    const timedHours = hoursBetweenTimes(startTime, endTime);
+    if (timedHours == null) {
+      return NextResponse.json(
+        { error: "End time must be after start time" },
+        { status: 400 }
+      );
+    }
+    const hoursToUse =
+      requestedHours != null && Number.isFinite(requestedHours)
+        ? roundHours(requestedHours)
+        : timedHours;
+    if (Math.abs(hoursToUse - timedHours) > 0.01) {
+      return NextResponse.json(
+        { error: "Hours must match the from/to times" },
+        { status: 400 }
+      );
+    }
+    if (!(hoursToUse > 0 && hoursToUse < dayHours)) {
+      return NextResponse.json(
+        {
+          error: `Part-day absences need hours between 0.25 and ${dayHours - 0.25} (less than a full working day)`,
+        },
+        { status: 400 }
+      );
+    }
+    const workDays = parseWorkDaysMask(user.workDaysMask);
+    const excluded = await getExcludedBankHolidayKeys(session.id);
+    if (countWorkingDays(startDate, startDate, workDays, excluded) <= 0) {
+      return NextResponse.json(
+        { error: "That date is not a working day for your pattern" },
+        { status: 400 }
+      );
+    }
+    hours = hoursToUse;
+    days = roundHours(hours / dayHours);
+  } else {
+    const workDays = parseWorkDaysMask(user.workDaysMask);
+    const excluded = await getExcludedBankHolidayKeys(session.id);
+    days = countWorkingDays(startDate, endDate, workDays, excluded);
+    if (days <= 0) {
+      return NextResponse.json(
+        { error: "No working days in that date range for your working pattern" },
+        { status: 400 }
+      );
+    }
   }
 
-  const dayHours = user.hoursPerDay && user.hoursPerDay > 0 ? user.hoursPerDay : 7.5;
-  const toilHoursNeeded = roundHours(days * dayHours);
+  const toilHoursNeeded = hours ?? roundHours(days * dayHours);
 
   if (type === "toil") {
     const balance = await getToilBalanceHours(session.id);
@@ -96,6 +167,9 @@ export async function POST(request: Request) {
       startDate,
       endDate,
       days,
+      hours,
+      startTime,
+      endTime,
       reason,
       status: "pending",
     },
@@ -108,7 +182,11 @@ export async function POST(request: Request) {
         employeeId: session.id,
         entryType: "booking",
         hours: toilHoursNeeded,
-        note: reason ?? `TOIL time off (${days} day${days === 1 ? "" : "s"})`,
+        note:
+          reason ??
+          (hours != null
+            ? `TOIL time off (${hours}h${startTime && endTime ? ` ${startTime}–${endTime}` : ""})`
+            : `TOIL time off (${days} day${days === 1 ? "" : "s"})`),
         status: "pending",
         workedAt: startDate,
         absenceId: created.id,

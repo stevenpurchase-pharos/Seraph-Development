@@ -1,28 +1,30 @@
 import { prisma } from "./db";
 
 /**
- * Approved TOIL balance in hours.
- * Claims with outcome=toil add hours; bookings subtract hours.
+ * Available TOIL hours.
+ * Approved claims with outcome=toil (and adjustments) credit hours.
+ * Approved and pending bookings reserve/spend hours so you cannot over-book.
  */
 export async function getToilBalanceHours(employeeId: string): Promise<number> {
   const entries = await prisma.toilEntry.findMany({
     where: {
       employeeId,
-      status: "approved",
       OR: [
-        { entryType: "claim", outcome: "toil" },
-        { entryType: "booking" },
-        { entryType: "adjustment" },
+        { entryType: "claim", status: "approved", outcome: "toil" },
+        { entryType: "adjustment", status: "approved" },
+        {
+          entryType: "booking",
+          status: { in: ["pending", "approved"] },
+        },
       ],
     },
-    select: { entryType: true, hours: true, outcome: true },
+    select: { entryType: true, hours: true },
   });
 
   return entries.reduce((balance, entry) => {
     if (entry.entryType === "booking") {
       return balance - entry.hours;
     }
-    // claim (toil) or adjustment — hours are signed for adjustments
     return balance + entry.hours;
   }, 0);
 }

@@ -21,6 +21,12 @@ export async function PUT(request: Request) {
   const leaveYearStartMonth = Number(body.leaveYearStartMonth);
   const leaveYearStartDay = Number(body.leaveYearStartDay);
   const defaultFullTimeDays = Number(body.defaultFullTimeDays);
+  const duvetDaysEnabled = Boolean(body.duvetDaysEnabled);
+  const duvetDaysPerYear = Number(body.duvetDaysPerYear);
+  const lastPayrollRaw = String(body.lastPayrollAt ?? "").trim();
+  const lastPayrollAt = lastPayrollRaw
+    ? new Date(`${lastPayrollRaw}T12:00:00`)
+    : null;
 
   if (!legalName || !brandName) {
     return NextResponse.json({ error: "Legal name and brand name required" }, { status: 400 });
@@ -32,6 +38,18 @@ export async function PUT(request: Request) {
     leaveYearStartDay > 31
   ) {
     return NextResponse.json({ error: "Invalid leave year dates" }, { status: 400 });
+  }
+  if (duvetDaysEnabled && !(duvetDaysPerYear >= 0)) {
+    return NextResponse.json(
+      { error: "Invalid duvet days entitlement" },
+      { status: 400 }
+    );
+  }
+  if (lastPayrollRaw && Number.isNaN(lastPayrollAt?.getTime())) {
+    return NextResponse.json(
+      { error: "Invalid last payroll date" },
+      { status: 400 }
+    );
   }
 
   const org = await prisma.organization.update({
@@ -45,6 +63,11 @@ export async function PUT(request: Request) {
       leaveYearStartMonth,
       leaveYearStartDay,
       defaultFullTimeDays: defaultFullTimeDays > 0 ? defaultFullTimeDays : 28,
+      duvetDaysEnabled,
+      duvetDaysPerYear: duvetDaysEnabled
+        ? Math.max(0, duvetDaysPerYear)
+        : 0,
+      lastPayrollAt,
     },
   });
 

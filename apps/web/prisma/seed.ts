@@ -22,6 +22,9 @@ async function main() {
       leaveYearStartMonth: 4,
       leaveYearStartDay: 1,
       defaultFullTimeDays: 28,
+      duvetDaysEnabled: true,
+      duvetDaysPerYear: 2,
+      lastPayrollAt: new Date("2026-06-30T12:00:00"),
     },
     create: {
       id: "org-pharos",
@@ -34,6 +37,9 @@ async function main() {
       leaveYearStartMonth: 4,
       leaveYearStartDay: 1,
       defaultFullTimeDays: 28,
+      duvetDaysEnabled: true,
+      duvetDaysPerYear: 2,
+      lastPayrollAt: new Date("2026-06-30T12:00:00"),
     },
   });
 
@@ -94,7 +100,7 @@ This agreement is between **{{legalName}}** (t/a {{tradingAs}}) and **{{employee
     id: string;
     email: string;
     name: string;
-    role: "employee" | "manager" | "senior_manager" | "hr_admin" | "org_admin";
+    role: "employee" | "manager" | "senior_manager" | "payroll" | "hr_admin" | "org_admin";
     organizationId: string;
     managerId?: string;
     jobTitle?: string;
@@ -197,8 +203,7 @@ This agreement is between **{{legalName}}** (t/a {{tradingAs}}) and **{{employee
     worksBankHolidays: false,
   });
 
-  const partTime = await upsertUser({
-    id: "user-pharos-pt",
+  const partTime = await upsertUser({    id: "user-pharos-pt",
     email: "parttime@pharos.demo",
     name: "Riley Patel",
     role: "employee",
@@ -241,6 +246,249 @@ This agreement is between **{{legalName}}** (t/a {{tradingAs}}) and **{{employee
     startDate: new Date("2023-01-15"),
   });
 
+  await upsertUser({
+    id: "user-pharos-payroll",
+    email: "payroll@pharos.demo",
+    name: "Pat Okeke",
+    role: "payroll",
+    organizationId: pharos.id,
+    jobTitle: "Payroll Officer",
+    startDate: new Date("2022-09-01"),
+  });
+
+  await prisma.payrollGroup.deleteMany({
+    where: { organizationId: pharos.id },
+  });
+
+  await prisma.user.updateMany({
+    where: { organizationId: pharos.id },
+    data: { departmentId: null, payrollGroupId: null },
+  });
+
+  await prisma.department.deleteMany({
+    where: { organizationId: pharos.id },
+  });
+
+  const opsDept = await prisma.department.create({
+    data: {
+      id: "dept-pharos-ops",
+      organizationId: pharos.id,
+      name: "Operations",
+      code: "OPS",
+    },
+  });
+
+  const peopleDept = await prisma.department.create({
+    data: {
+      id: "dept-pharos-people",
+      organizationId: pharos.id,
+      name: "People & Culture",
+      code: "P&C",
+    },
+  });
+
+  const accountsDept = await prisma.department.create({
+    data: {
+      id: "dept-pharos-accounts",
+      organizationId: pharos.id,
+      name: "Accounts",
+      code: "ACC",
+    },
+  });
+
+  const salesDept = await prisma.department.create({
+    data: {
+      id: "dept-pharos-sales",
+      organizationId: pharos.id,
+      name: "Sales",
+      code: "SAL",
+    },
+  });
+
+  const lettingsDept = await prisma.department.create({
+    data: {
+      id: "dept-pharos-lettings",
+      organizationId: pharos.id,
+      name: "Lettings",
+      code: "LET",
+    },
+  });
+
+  const propertyMgmtDept = await prisma.department.create({
+    data: {
+      id: "dept-pharos-property",
+      organizationId: pharos.id,
+      name: "Property Management",
+      code: "PM",
+    },
+  });
+
+  const monthlySalaried = await prisma.payrollGroup.create({
+    data: {
+      id: "pg-pharos-monthly",
+      organizationId: pharos.id,
+      name: "Monthly salaried",
+      code: "SAL-M",
+    },
+  });
+
+  await prisma.payrollGroup.create({
+    data: {
+      id: "pg-pharos-weekly",
+      organizationId: pharos.id,
+      name: "Weekly paid",
+      code: "WAGE-W",
+    },
+  });
+
+  await prisma.user.update({
+    where: { id: employee.id },
+    data: {
+      continuousEmploymentStart: new Date("2023-04-01"),
+      dateOfBirth: new Date("1994-03-12"),
+      gender: "prefer_not_to_say",
+      payrollGroupId: monthlySalaried.id,
+      departmentId: opsDept.id,
+      personalEmail: "taylor.chen.personal@example.com",
+      workEmail: "employee@pharos.demo",
+      personalMobile: "07700 900123",
+      workPhone: "020 7946 0100",
+      addressLine1: "14 Maple Street",
+      addressLine2: "",
+      addressCity: "London",
+      addressCounty: "Greater London",
+      addressPostcode: "SE1 9GF",
+      principalPlaceOfWork: "Riverside House portfolio",
+    },
+  });
+
+  await prisma.user.update({
+    where: { id: manager.id },
+    data: {
+      departmentId: opsDept.id,
+      principalPlaceOfWork: "Head office",
+      jobTitle: "Area Manager",
+    },
+  });
+
+  await prisma.user.update({
+    where: { id: senior.id },
+    data: {
+      departmentId: opsDept.id,
+      principalPlaceOfWork: "Head office",
+    },
+  });
+
+  await prisma.user.update({
+    where: { id: partTime.id },
+    data: {
+      departmentId: peopleDept.id,
+      principalPlaceOfWork: "Head office",
+    },
+  });
+
+  await prisma.user.update({
+    where: { id: compressed.id },
+    data: {
+      departmentId: opsDept.id,
+      principalPlaceOfWork: "Field — South East",
+    },
+  });
+
+  const extras = [
+    {
+      id: "user-pharos-accounts-1",
+      email: "accounts.lead@pharos.demo",
+      name: "Priya Nair",
+      role: "manager" as const,
+      jobTitle: "Accounts Manager",
+      departmentId: accountsDept.id,
+      managerId: senior.id,
+      startDate: new Date("2021-09-01"),
+      principalPlaceOfWork: "Head office",
+    },
+    {
+      id: "user-pharos-accounts-2",
+      email: "accounts@pharos.demo",
+      name: "Owen Gallagher",
+      role: "employee" as const,
+      jobTitle: "Accounts Assistant",
+      departmentId: accountsDept.id,
+      managerId: "user-pharos-accounts-1",
+      startDate: new Date("2024-02-12"),
+      principalPlaceOfWork: "Head office",
+    },
+    {
+      id: "user-pharos-sales-1",
+      email: "sales@pharos.demo",
+      name: "Maya Forsyth",
+      role: "employee" as const,
+      jobTitle: "Sales Executive",
+      departmentId: salesDept.id,
+      managerId: manager.id,
+      startDate: new Date("2023-05-15"),
+      principalPlaceOfWork: "Head office",
+    },
+    {
+      id: "user-pharos-sales-2",
+      email: "sales.bd@pharos.demo",
+      name: "Leo Cartwright",
+      role: "employee" as const,
+      jobTitle: "Business Development",
+      departmentId: salesDept.id,
+      managerId: manager.id,
+      startDate: new Date("2022-11-01"),
+      principalPlaceOfWork: "Field — London",
+    },
+    {
+      id: "user-pharos-lettings-1",
+      email: "lettings@pharos.demo",
+      name: "Hannah Brooks",
+      role: "employee" as const,
+      jobTitle: "Lettings Negotiator",
+      departmentId: lettingsDept.id,
+      managerId: manager.id,
+      startDate: new Date("2024-08-01"),
+      principalPlaceOfWork: "Lettings desk",
+    },
+    {
+      id: "user-pharos-pm-1",
+      email: "propertymgmt@pharos.demo",
+      name: "Noah Patel",
+      role: "employee" as const,
+      jobTitle: "Property Manager",
+      departmentId: propertyMgmtDept.id,
+      managerId: manager.id,
+      startDate: new Date("2020-10-20"),
+      principalPlaceOfWork: "Portfolio — Central",
+    },
+  ];
+
+  const extraUsers = [];
+  for (const extra of extras) {
+    const created = await upsertUser({
+      id: extra.id,
+      email: extra.email,
+      name: extra.name,
+      role: extra.role,
+      organizationId: pharos.id,
+      managerId: extra.managerId,
+      jobTitle: extra.jobTitle,
+      startDate: extra.startDate,
+      hoursPerDay: 7.5,
+      hoursPerWeek: 37.5,
+    });
+    await prisma.user.update({
+      where: { id: created.id },
+      data: {
+        departmentId: extra.departmentId,
+        principalPlaceOfWork: extra.principalPlaceOfWork,
+        payrollGroupId: monthlySalaried.id,
+      },
+    });
+    extraUsers.push(created);
+  }
+
   // Software-only account: can use the app, no employee file
   await upsertUser({
     id: "user-pharos-software",
@@ -252,7 +500,15 @@ This agreement is between **{{legalName}}** (t/a {{tradingAs}}) and **{{employee
     isEmployee: false,
   });
 
-  for (const u of [employee, partTime, compressed, manager, senior, orgAdmin]) {
+  for (const u of [
+    employee,
+    partTime,
+    compressed,
+    manager,
+    senior,
+    orgAdmin,
+    ...extraUsers,
+  ]) {
     if (!u.startDate) continue;
     const proRata = calculateProRataHoliday({
       fullTimeDays: 28,
@@ -326,6 +582,51 @@ This agreement is between **{{legalName}}** (t/a {{tradingAs}}) and **{{employee
     },
   });
 
+  await prisma.absenceRequest.create({
+    data: {
+      organizationId: pharos.id,
+      employeeId: employee.id,
+      type: "duvet_day",
+      status: "approved",
+      startDate: new Date("2026-05-12"),
+      endDate: new Date("2026-05-12"),
+      days: 1,
+      reason: "Duvet day",
+      decidedById: manager.id,
+      decidedAt: new Date("2026-05-11"),
+    },
+  });
+
+  await prisma.absenceRequest.create({
+    data: {
+      organizationId: pharos.id,
+      employeeId: "user-pharos-sales-1",
+      type: "annual_leave",
+      status: "approved",
+      startDate: new Date("2026-07-01"),
+      endDate: new Date("2026-07-03"),
+      days: 3,
+      reason: "Long weekend",
+      decidedById: manager.id,
+      decidedAt: new Date("2026-06-20"),
+    },
+  });
+
+  await prisma.absenceRequest.create({
+    data: {
+      organizationId: pharos.id,
+      employeeId: "user-pharos-pm-1",
+      type: "annual_leave",
+      status: "approved",
+      startDate: new Date("2026-04-14"),
+      endDate: new Date("2026-04-17"),
+      days: 4,
+      reason: "Family trip",
+      decidedById: manager.id,
+      decidedAt: new Date("2026-04-01"),
+    },
+  });
+
   await prisma.toilEntry.deleteMany({
     where: { organizationId: pharos.id },
   });
@@ -357,6 +658,66 @@ This agreement is between **{{legalName}}** (t/a {{tradingAs}}) and **{{employee
     },
   });
 
+  await prisma.toilEntry.create({
+    data: {
+      organizationId: pharos.id,
+      employeeId: employee.id,
+      entryType: "claim",
+      hours: 2.5,
+      note: "Late viewing support",
+      workedAt: new Date("2026-07-02"),
+      status: "approved",
+      outcome: "paid",
+      decidedById: manager.id,
+      decidedAt: new Date("2026-07-03"),
+    },
+  });
+
+  await prisma.toilEntry.create({
+    data: {
+      organizationId: pharos.id,
+      employeeId: "user-pharos-lettings-1",
+      entryType: "claim",
+      hours: 5,
+      note: "Saturday open day",
+      workedAt: new Date("2026-07-05"),
+      status: "approved",
+      outcome: "paid",
+      decidedById: manager.id,
+      decidedAt: new Date("2026-07-06"),
+    },
+  });
+
+  await prisma.toilEntry.create({
+    data: {
+      organizationId: pharos.id,
+      employeeId: "user-pharos-pm-1",
+      entryType: "claim",
+      hours: 6,
+      note: "Emergency call-out — paid overtime before payroll",
+      workedAt: new Date("2026-06-20"),
+      status: "approved",
+      outcome: "paid",
+      decidedById: manager.id,
+      decidedAt: new Date("2026-06-21"),
+    },
+  });
+
+  await prisma.toilEntry.create({
+    data: {
+      organizationId: pharos.id,
+      employeeId: "user-pharos-accounts-2",
+      entryType: "claim",
+      hours: 3,
+      note: "Month-end close",
+      workedAt: new Date("2026-07-01"),
+      status: "approved",
+      outcome: "toil",
+      decidedById: "user-pharos-accounts-1",
+      decidedAt: new Date("2026-07-02"),
+    },
+  });
+
   await upsertUser({
     id: "user-northline-admin",
     email: "admin@northline.demo",
@@ -374,6 +735,7 @@ This agreement is between **{{legalName}}** (t/a {{tradingAs}}) and **{{employee
     manager.id,
     senior.id,
     orgAdmin.id,
+    ...extraUsers.map((u) => u.id),
   ]) {
     await syncBankHolidayDeductions(id);
   }

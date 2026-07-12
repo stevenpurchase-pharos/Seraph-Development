@@ -15,6 +15,9 @@ export function BrandingForm({
     leaveYearStartMonth: number;
     leaveYearStartDay: number;
     defaultFullTimeDays: number;
+    duvetDaysEnabled: boolean;
+    duvetDaysPerYear: number;
+    lastPayrollAt: string;
   };
 }) {
   const router = useRouter();
@@ -133,6 +136,55 @@ export function BrandingForm({
           <div className="color-swatch" style={{ background: form.accentColor }} />
         </div>
       </div>
+
+      <div className="section-block">
+        <h3>Leave policy</h3>
+        <p className="muted">
+          Controls what appears on employee profiles and in absence requests.
+        </p>
+        <label className="day-toggle" style={{ marginBottom: "0.75rem" }}>
+          <input
+            type="checkbox"
+            checked={form.duvetDaysEnabled}
+            onChange={(e) =>
+              setForm({ ...form, duvetDaysEnabled: e.target.checked })
+            }
+          />
+          Offer duvet days
+        </label>
+        <div className="form-grid">
+          <div>
+            <label>Duvet days per year</label>
+            <input
+              type="number"
+              min={0}
+              step={0.5}
+              disabled={!form.duvetDaysEnabled}
+              value={form.duvetDaysPerYear}
+              onChange={(e) =>
+                setForm({
+                  ...form,
+                  duvetDaysPerYear: Number(e.target.value),
+                })
+              }
+            />
+          </div>
+          <div>
+            <label>Last payroll date</label>
+            <input
+              type="date"
+              value={form.lastPayrollAt}
+              onChange={(e) =>
+                setForm({ ...form, lastPayrollAt: e.target.value })
+              }
+            />
+            <p className="muted" style={{ marginTop: "-0.5rem" }}>
+              Paid overtime on profiles counts from this date.
+            </p>
+          </div>
+        </div>
+      </div>
+
       {error ? <div className="error">{error}</div> : null}
       {message ? <p className="muted">{message}</p> : null}
       <button className="btn" type="submit" disabled={loading}>

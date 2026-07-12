@@ -20,8 +20,16 @@ export type UserRole =
   | "employee"
   | "manager"
   | "senior_manager"
+  | "payroll"
   | "hr_admin"
   | "org_admin";
+
+export type Gender =
+  | "female"
+  | "male"
+  | "non_binary"
+  | "prefer_not_to_say"
+  | "other";
 
 export type WorkingPatternType =
   | "monday_friday"
@@ -39,6 +47,64 @@ export const ABSENCE_TYPE_LABELS: Record<AbsenceType, string> = {
   bank_holiday: "Bank holiday",
 };
 
+/** Display duration for full-day or part-day (hours) absences. */
+export function formatAbsenceDuration(
+  days: number,
+  hours?: number | null
+): string {
+  if (hours != null && hours > 0) {
+    const dayFraction = Math.round(days * 100) / 100;
+    return `${hours}h (${dayFraction} day${dayFraction === 1 ? "" : "s"})`;
+  }
+  return `${days} day${days === 1 ? "" : "s"}`;
+}
+
+/** Parse HH:mm or HH:mm:ss to decimal hours; null if invalid. */
+export function parseTimeToHours(value: string): number | null {
+  const match = /^(\d{1,2}):(\d{2})(?::\d{2})?$/.exec(value.trim());
+  if (!match) return null;
+  const hours = Number(match[1]);
+  const minutes = Number(match[2]);
+  if (
+    !Number.isInteger(hours) ||
+    !Number.isInteger(minutes) ||
+    hours < 0 ||
+    hours > 23 ||
+    minutes < 0 ||
+    minutes > 59
+  ) {
+    return null;
+  }
+  return hours + minutes / 60;
+}
+
+/** Normalise a time input value to HH:mm. */
+export function normaliseTime(value: string): string | null {
+  const hours = parseTimeToHours(value);
+  if (hours == null) return null;
+  const h = Math.floor(hours);
+  const m = Math.round((hours - h) * 60);
+  return `${String(h).padStart(2, "0")}:${String(m).padStart(2, "0")}`;
+}
+
+/** Hours between two HH:mm times; null if invalid or end <= start. */
+export function hoursBetweenTimes(
+  startTime: string,
+  endTime: string
+): number | null {
+  const start = parseTimeToHours(startTime);
+  const end = parseTimeToHours(endTime);
+  if (start == null || end == null || end <= start) return null;
+  return Math.round((end - start) * 100) / 100;
+}
+
+export function formatTimeRange(
+  startTime: string,
+  endTime: string
+): string {
+  return `${startTime}–${endTime}`;
+}
+
 export const TOIL_ENTRY_TYPE_LABELS: Record<"claim" | "booking" | "adjustment", string> = {
   claim: "Overtime claim",
   booking: "TOIL booking",
@@ -54,9 +120,23 @@ export const USER_ROLE_LABELS: Record<UserRole, string> = {
   employee: "Employee",
   manager: "Manager",
   senior_manager: "Senior manager",
+  payroll: "Payroll",
   hr_admin: "HR admin",
   org_admin: "Organisation admin",
 };
+
+export const GENDER_LABELS: Record<Gender, string> = {
+  female: "Female",
+  male: "Male",
+  non_binary: "Non-binary",
+  prefer_not_to_say: "Prefer not to say",
+  other: "Other",
+};
+
+/** Payroll group setup + assignment: payroll role or HR and above. */
+export function canManagePayroll(role: UserRole): boolean {
+  return role === "payroll" || roleAtLeast(role, "hr_admin");
+}
 
 export const WORKING_PATTERN_LABELS: Record<WorkingPatternType, string> = {
   monday_friday: "Monday to Friday",
@@ -80,12 +160,26 @@ export const ROLE_HIERARCHY: UserRole[] = [
   "employee",
   "manager",
   "senior_manager",
+  "payroll",
   "hr_admin",
   "org_admin",
 ];
 
 export function roleAtLeast(role: UserRole, minimum: UserRole): boolean {
   return ROLE_HIERARCHY.indexOf(role) >= ROLE_HIERARCHY.indexOf(minimum);
+}
+
+/** Department setup: HR and above. */
+export function canManageDepartments(role: UserRole): boolean {
+  return roleAtLeast(role, "hr_admin");
+}
+
+/**
+ * Edit organogram hierarchy (manager reporting lines).
+ * Senior managers and HR/org admins — not payroll-only.
+ */
+export function canEditOrganogram(role: UserRole): boolean {
+  return role === "senior_manager" || roleAtLeast(role, "hr_admin");
 }
 
 export interface OrganisationBranding {

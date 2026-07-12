@@ -3,7 +3,7 @@ import { AppShell } from "@/components/AppShell";
 import { getSession } from "@/lib/auth";
 import { prisma } from "@/lib/db";
 import { getTeamMemberIds } from "@/lib/team";
-import { roleAtLeast } from "@pharos-hr/shared";
+import { formatAbsenceDuration, roleAtLeast } from "@pharos-hr/shared";
 import { format } from "date-fns";
 
 export default async function DashboardPage() {
@@ -100,7 +100,7 @@ export default async function DashboardPage() {
                 <th>Employee</th>
                 <th>Type</th>
                 <th>Dates</th>
-                <th>Days</th>
+                <th>Duration</th>
                 <th>Status</th>
               </tr>
             </thead>
@@ -110,10 +110,17 @@ export default async function DashboardPage() {
                   <td>{a.employee.name}</td>
                   <td>{a.type.replaceAll("_", " ")}</td>
                   <td>
-                    {format(a.startDate, "dd MMM yyyy")} –{" "}
-                    {format(a.endDate, "dd MMM yyyy")}
+                    {format(a.startDate, "dd MMM yyyy")}
+                    {a.startDate.getTime() !== a.endDate.getTime() ? (
+                      <> – {format(a.endDate, "dd MMM yyyy")}</>
+                    ) : null}
+                    {a.startTime && a.endTime ? (
+                      <div className="muted">
+                        {a.startTime}–{a.endTime}
+                      </div>
+                    ) : null}
                   </td>
-                  <td>{a.days}</td>
+                  <td>{formatAbsenceDuration(a.days, a.hours)}</td>
                   <td>
                     <span className={`badge ${a.status}`}>{a.status}</span>
                   </td>

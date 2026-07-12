@@ -8,6 +8,7 @@ import { getTeamMemberIds } from "@/lib/team";
 import { getToilBalanceHours, roundHours } from "@/lib/toil";
 import {
   ABSENCE_TYPE_LABELS,
+  formatAbsenceDuration,
   roleAtLeast,
   type AbsenceType,
 } from "@pharos-hr/shared";
@@ -31,6 +32,10 @@ export default async function AbsencesPage({
     : [];
 
   const me = await prisma.user.findUnique({ where: { id: session.id } });
+  const org = await prisma.organization.findUniqueOrThrow({
+    where: { id: session.organizationId },
+    select: { duvetDaysEnabled: true },
+  });
   const toilBalanceHours = roundHours(await getToilBalanceHours(session.id));
 
   const absences = await prisma.absenceRequest.findMany({
@@ -91,6 +96,7 @@ export default async function AbsencesPage({
           workDaysMask={me.workDaysMask}
           toilBalanceHours={toilBalanceHours}
           hoursPerDay={me.hoursPerDay && me.hoursPerDay > 0 ? me.hoursPerDay : 7.5}
+          duvetDaysEnabled={org.duvetDaysEnabled}
         />
       ) : (
         <div className="card" style={{ marginBottom: "1.25rem" }}>
@@ -108,7 +114,7 @@ export default async function AbsencesPage({
                 <th>Employee</th>
                 <th>Type</th>
                 <th>Dates</th>
-                <th>Working days</th>
+                <th>Duration</th>
                 <th>Status</th>
                 <th>Actions</th>
               </tr>
@@ -128,13 +134,20 @@ export default async function AbsencesPage({
                     </td>
                     <td>{ABSENCE_TYPE_LABELS[a.type as AbsenceType]}</td>
                     <td>
-                      {format(a.startDate, "dd MMM yyyy")} –{" "}
-                      {format(a.endDate, "dd MMM yyyy")}
+                      {format(a.startDate, "dd MMM yyyy")}
+                      {a.startDate.getTime() !== a.endDate.getTime() ? (
+                        <> – {format(a.endDate, "dd MMM yyyy")}</>
+                      ) : null}
+                      {a.startTime && a.endTime ? (
+                        <div className="muted">
+                          {a.startTime}–{a.endTime}
+                        </div>
+                      ) : null}
                       {a.reason ? (
                         <div className="muted">{a.reason}</div>
                       ) : null}
                     </td>
-                    <td>{a.days}</td>
+                    <td>{formatAbsenceDuration(a.days, a.hours)}</td>
                     <td>
                       <span className={`badge ${a.status}`}>
                         {a.status.replaceAll("_", " ")}

@@ -1,6 +1,11 @@
 import Link from "next/link";
 import { getSession } from "@/lib/auth";
 import { getOrgBranding, brandingCssVars } from "@/lib/branding";
+import {
+  canManageDepartments,
+  canManagePayroll,
+  roleAtLeast,
+} from "@pharos-hr/shared";
 
 export async function AppShell({
   children,
@@ -20,9 +25,18 @@ export async function AppShell({
     { href: "/dashboard", label: "Dashboard" },
     { href: "/people", label: "People" },
     { href: profileHref, label: "My profile" },
+    { href: "/organogram", label: "Organogram" },
     { href: "/absences", label: "Absences" },
     { href: "/toil", label: "Overtime & TOIL" },
-    { href: "/settings/branding", label: "Branding" },
+    ...(roleAtLeast(session.role, "hr_admin")
+      ? [{ href: "/settings/branding", label: "Branding" }]
+      : []),
+    ...(canManageDepartments(session.role)
+      ? [{ href: "/settings/departments", label: "Departments" }]
+      : []),
+    ...(canManagePayroll(session.role)
+      ? [{ href: "/settings/payroll-groups", label: "Payroll groups" }]
+      : []),
   ];
 
   const initial = branding.brandName.slice(0, 1).toUpperCase();

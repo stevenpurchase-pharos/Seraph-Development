@@ -1,6 +1,5 @@
 "use client";
 
-import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useMemo, useState } from "react";
 
@@ -55,6 +54,8 @@ function PersonCard({
   onDrop: (targetId: string) => void;
   onDragEnd: () => void;
 }) {
+  const router = useRouter();
+  const [didDrag, setDidDrag] = useState(false);
   const initials = person.name
     .split(/\s+/)
     .map((p) => p[0])
@@ -62,12 +63,31 @@ function PersonCard({
     .join("")
     .toUpperCase();
 
+  function openProfile() {
+    if (didDrag) {
+      setDidDrag(false);
+      return;
+    }
+    router.push(`/people/${person.id}`);
+  }
+
   return (
     <div
-      className={`org-card${isDropTarget ? " org-card-drop" : ""}${canEdit ? " org-card-draggable" : ""}`}
+      role="link"
+      tabIndex={0}
+      className={`org-card org-card-link${isDropTarget ? " org-card-drop" : ""}${canEdit ? " org-card-draggable" : ""}`}
       draggable={canEdit}
+      title="Open profile"
+      onClick={openProfile}
+      onKeyDown={(e) => {
+        if (e.key === "Enter" || e.key === " ") {
+          e.preventDefault();
+          openProfile();
+        }
+      }}
       onDragStart={(e) => {
         if (!canEdit) return;
+        setDidDrag(true);
         e.dataTransfer.setData("text/plain", person.id);
         e.dataTransfer.effectAllowed = "move";
         onDragStart(person.id);
@@ -84,7 +104,11 @@ function PersonCard({
         e.stopPropagation();
         onDrop(person.id);
       }}
-      onDragEnd={onDragEnd}
+      onDragEnd={() => {
+        onDragEnd();
+        // Keep didDrag true through the following click that browsers fire after drag
+        window.setTimeout(() => setDidDrag(false), 0);
+      }}
     >
       <div className="org-card-photo">
         {person.photoPath ? (
@@ -95,9 +119,7 @@ function PersonCard({
         )}
       </div>
       <div className="org-card-body">
-        <Link href={`/people/${person.id}`} className="org-card-name">
-          {person.name}
-        </Link>
+        <div className="org-card-name">{person.name}</div>
         <div className="org-card-title">{person.jobTitle ?? "No title"}</div>
         <div className="org-card-base">
           {person.principalPlaceOfWork ?? "Base not set"}
@@ -126,8 +148,10 @@ function TreeBranch({
   onDrop: (targetId: string) => void;
   onDragEnd: () => void;
 }) {
+  const hasChildren = node.children.length > 0;
+
   return (
-    <li className="org-branch">
+    <li className={`org-branch${hasChildren ? " has-children" : ""}`}>
       <PersonCard
         person={node}
         canEdit={canEdit}
@@ -137,22 +161,25 @@ function TreeBranch({
         onDrop={onDrop}
         onDragEnd={onDragEnd}
       />
-      {node.children.length > 0 ? (
-        <ul className="org-children">
-          {node.children.map((child) => (
-            <TreeBranch
-              key={child.id}
-              node={child}
-              canEdit={canEdit}
-              dragId={dragId}
-              overId={overId}
-              onDragStart={onDragStart}
-              onDragOver={onDragOver}
-              onDrop={onDrop}
-              onDragEnd={onDragEnd}
-            />
-          ))}
-        </ul>
+      {hasChildren ? (
+        <>
+          <span className="org-stem" aria-hidden="true" />
+          <ul className="org-children">
+            {node.children.map((child) => (
+              <TreeBranch
+                key={child.id}
+                node={child}
+                canEdit={canEdit}
+                dragId={dragId}
+                overId={overId}
+                onDragStart={onDragStart}
+                onDragOver={onDragOver}
+                onDrop={onDrop}
+                onDragEnd={onDragEnd}
+              />
+            ))}
+          </ul>
+        </>
       ) : null}
     </li>
   );
@@ -221,8 +248,8 @@ export function OrganogramBoard({
         <span className="muted">
           {people.length} people
           {canEdit
-            ? " · Drag a person onto their new manager, or onto the root area to clear their manager"
-            : ""}
+            ? " · Click a person to open their profile. Drag onto a new manager (or the root drop zone) to change reporting lines"
+            : " · Click a person to open their profile"}
         </span>
       </div>
       {error ? <div className="error">{error}</div> : null}

@@ -18,6 +18,23 @@ const GENDERS: Gender[] = [
   "other",
 ];
 
+const PERSONAL_STRING_FIELDS = [
+  "personalEmail",
+  "workEmail",
+  "personalMobile",
+  "workPhone",
+  "addressLine1",
+  "addressLine2",
+  "addressCity",
+  "addressCounty",
+  "addressPostcode",
+  "principalPlaceOfWork",
+] as const;
+
+function hasOwn(body: Record<string, unknown>, key: string) {
+  return Object.prototype.hasOwnProperty.call(body, key);
+}
+
 function optionalString(value: unknown): string | null {
   const text = String(value ?? "").trim();
   return text || null;
@@ -58,63 +75,44 @@ export async function PUT(
     return NextResponse.json({ error: "Not found" }, { status: 404 });
   }
 
-  const body = await request.json();
+  const body = (await request.json()) as Record<string, unknown>;
   const data: Record<string, unknown> = {};
 
   if (canEditPersonal) {
-    const dateOfBirth = optionalDate(body.dateOfBirth);
-    const continuousEmploymentStart = optionalDate(
-      body.continuousEmploymentStart
-    );
-    const startDate = optionalDate(body.startDate);
-
-    if (body.dateOfBirth && !dateOfBirth) {
-      return NextResponse.json(
-        { error: "Invalid date of birth" },
-        { status: 400 }
-      );
-    }
-    if (body.continuousEmploymentStart && !continuousEmploymentStart) {
-      return NextResponse.json(
-        { error: "Invalid continuous employment start date" },
-        { status: 400 }
-      );
-    }
-    if (body.startDate && !startDate) {
-      return NextResponse.json(
-        { error: "Invalid contract start date" },
-        { status: 400 }
-      );
-    }
-
-    const genderRaw = String(body.gender ?? "").trim();
-    let gender: Gender | null = null;
-    if (genderRaw) {
-      if (!GENDERS.includes(genderRaw as Gender)) {
-        return NextResponse.json({ error: "Invalid gender" }, { status: 400 });
+    for (const field of [
+      "dateOfBirth",
+      "continuousEmploymentStart",
+      "startDate",
+    ] as const) {
+      if (!hasOwn(body, field)) continue;
+      const parsed = optionalDate(body[field]);
+      if (body[field] && !parsed) {
+        return NextResponse.json(
+          { error: `Invalid ${field}` },
+          { status: 400 }
+        );
       }
-      gender = genderRaw as Gender;
+      data[field] = parsed;
     }
 
-    Object.assign(data, {
-      dateOfBirth,
-      continuousEmploymentStart,
-      startDate,
-      gender,
-      personalEmail: optionalString(body.personalEmail),
-      workEmail: optionalString(body.workEmail),
-      personalMobile: optionalString(body.personalMobile),
-      workPhone: optionalString(body.workPhone),
-      addressLine1: optionalString(body.addressLine1),
-      addressLine2: optionalString(body.addressLine2),
-      addressCity: optionalString(body.addressCity),
-      addressCounty: optionalString(body.addressCounty),
-      addressPostcode: optionalString(body.addressPostcode),
-      principalPlaceOfWork: optionalString(body.principalPlaceOfWork),
-    });
+    if (hasOwn(body, "gender")) {
+      const genderRaw = String(body.gender ?? "").trim();
+      if (!genderRaw) {
+        data.gender = null;
+      } else if (!GENDERS.includes(genderRaw as Gender)) {
+        return NextResponse.json({ error: "Invalid gender" }, { status: 400 });
+      } else {
+        data.gender = genderRaw as Gender;
+      }
+    }
+
+    for (const field of PERSONAL_STRING_FIELDS) {
+      if (!hasOwn(body, field)) continue;
+      data[field] = optionalString(body[field]);
+    }
   }
 
-  if (canEditPayrollGroup) {
+  if (canEditPayrollGroup && hasOwn(body, "payrollGroupId")) {
     const payrollGroupId = optionalString(body.payrollGroupId);
     if (payrollGroupId) {
       const group = await prisma.payrollGroup.findFirst({
@@ -134,7 +132,7 @@ export async function PUT(
     data.payrollGroupId = payrollGroupId;
   }
 
-  if (canEditDepartment) {
+  if (canEditDepartment && hasOwn(body, "departmentId")) {
     const departmentId = optionalString(body.departmentId);
     if (departmentId) {
       const department = await prisma.department.findFirst({
@@ -152,6 +150,10 @@ export async function PUT(
       }
     }
     data.departmentId = departmentId;
+  }
+
+  if (Object.keys(data).length === 0) {
+    return NextResponse.json({ error: "Nothing to update" }, { status: 400 });
   }
 
   const updated = await prisma.user.update({

@@ -93,8 +93,8 @@ export default async function OrganogramPage({
             Company structure by department. Cards show photo, name, job title,
             and where people are based.
             {canEdit
-              ? " Drag and drop to change reporting lines."
-              : ""}
+              ? " Click a card to open their profile, or drag to change reporting lines."
+              : " Click a card to open their profile."}
           </p>
         </div>
       </div>

@@ -156,6 +156,18 @@ p {
   padding: 1.25rem;
 }
 
+.card-heading {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 0.75rem;
+  margin-bottom: 0.35rem;
+}
+
+.card-heading h2 {
+  margin: 0;
+}
+
 .stat-value {
   font-family: var(--font-display);
   font-size: 2rem;
@@ -451,6 +463,13 @@ textarea {
   margin-bottom: 1rem;
 }
 
+.org-board {
+  overflow-x: auto;
+  --org-line: color-mix(in srgb, var(--brand-primary, #0b3d4a) 40%, var(--border));
+  --org-line-width: 2px;
+  --org-line-gap: 1.35rem;
+}
+
 .org-root-drop {
   border: 2px dashed var(--border);
   border-radius: 12px;
@@ -476,29 +495,93 @@ textarea {
 
 .org-forest {
   display: flex;
-  flex-wrap: wrap;
-  gap: 1.5rem 2rem;
+  flex-wrap: nowrap;
+  justify-content: center;
+  gap: 2rem;
   align-items: flex-start;
+  min-width: min-content;
+  padding: 0.25rem 0.5rem 0.75rem;
 }
 
 .org-branch {
+  position: relative;
   display: flex;
   flex-direction: column;
   align-items: center;
-  gap: 0.75rem;
+}
+
+.org-stem {
+  width: var(--org-line-width);
+  height: var(--org-line-gap);
+  background: var(--org-line);
+  flex-shrink: 0;
 }
 
 .org-children {
   display: flex;
-  flex-wrap: wrap;
+  flex-wrap: nowrap;
   justify-content: center;
-  gap: 1rem 1.25rem;
-  padding-top: 0.75rem;
-  border-top: 1px solid var(--border);
-  min-width: 100%;
+  align-items: flex-start;
+  position: relative;
+}
+
+.org-children > .org-branch {
+  padding: var(--org-line-gap) 0.65rem 0;
+}
+
+/* Horizontal bar + vertical drop for each child under a parent */
+.org-children > .org-branch::before,
+.org-children > .org-branch::after {
+  content: "";
+  position: absolute;
+  top: 0;
+  height: var(--org-line-gap);
+  box-sizing: border-box;
+}
+
+/* Left half of the horizontal connector */
+.org-children > .org-branch::before {
+  right: 50%;
+  left: 0;
+  border-top: var(--org-line-width) solid var(--org-line);
+}
+
+/* Right half of the horizontal connector + vertical down to the card */
+.org-children > .org-branch::after {
+  left: 50%;
+  right: 0;
+  border-top: var(--org-line-width) solid var(--org-line);
+  border-left: var(--org-line-width) solid var(--org-line);
+}
+
+/* First sibling: no line extending left */
+.org-children > .org-branch:first-child::before {
+  border-top: none;
+}
+
+/* Last sibling: no line extending right; keep vertical only */
+.org-children > .org-branch:last-child::after {
+  border-top: none;
+  right: auto;
+  width: 0;
+}
+
+/* Only child: straight vertical from the parent stem */
+.org-children > .org-branch:only-child::before {
+  display: none;
+}
+
+.org-children > .org-branch:only-child::after {
+  left: 50%;
+  right: auto;
+  width: 0;
+  border-top: none;
+  border-left: var(--org-line-width) solid var(--org-line);
 }
 
 .org-card {
+  position: relative;
+  z-index: 1;
   width: 180px;
   background: var(--bg-elevated, #fff);
   border: 1px solid var(--border);
@@ -506,6 +589,19 @@ textarea {
   padding: 0.85rem;
   box-shadow: 0 1px 2px rgba(15, 23, 42, 0.06);
   text-align: center;
+}
+
+.org-card-link {
+  cursor: pointer;
+}
+
+.org-card-link:hover {
+  border-color: color-mix(in srgb, var(--brand-primary, #0b3d4a) 35%, var(--border));
+}
+
+.org-card-link:focus-visible {
+  outline: 2px solid var(--brand-accent, #2ec4b6);
+  outline-offset: 2px;
 }
 
 .org-card-draggable {
@@ -557,8 +653,12 @@ textarea {
   margin-top: 0.2rem;
 }
 
-.org-card-base {
-  font-size: 0.8rem;
+.payroll-row:hover {
+  background: color-mix(in srgb, var(--brand-primary, #0b3d4a) 4%, transparent);
+}
+
+.payroll-detail-row td {
+  background: color-mix(in srgb, var(--brand-primary, #0b3d4a) 3%, var(--bg-elevated, #fff));
 }
 
 @media (max-width: 860px) {

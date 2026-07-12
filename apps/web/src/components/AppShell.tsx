@@ -28,6 +28,9 @@ export async function AppShell({
     { href: "/organogram", label: "Organogram" },
     { href: "/absences", label: "Absences" },
     { href: "/toil", label: "Overtime & TOIL" },
+    ...(canManagePayroll(session.role)
+      ? [{ href: "/payroll", label: "Payroll" }]
+      : []),
     ...(roleAtLeast(session.role, "hr_admin")
       ? [{ href: "/settings/branding", label: "Branding" }]
       : []),

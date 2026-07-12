@@ -47,6 +47,46 @@ export const ABSENCE_TYPE_LABELS: Record<AbsenceType, string> = {
   bank_holiday: "Bank holiday",
 };
 
+/**
+ * Default Xero leave-type / earnings-rate names for CSV exports.
+ * Must match the text configured in the tenant's Xero Payroll settings
+ * (or UpSheets mapping). Adjust here or later via org settings.
+ */
+export const XERO_PAY_ITEM_LABELS = {
+  overtime: "Overtime",
+  toilTaken: "TOIL",
+  toilAccrued: "TOIL Accrued",
+  sickness: "Sick Leave",
+  unpaidLeave: "Unpaid Leave",
+  parentalLeave: "Parental Leave",
+  annualLeave: "Annual Leave",
+  duvetDay: "Annual Leave",
+  bankHoliday: "Public Holiday",
+} as const;
+
+export type XeroPayItemKey = keyof typeof XERO_PAY_ITEM_LABELS;
+
+export function xeroLeaveTypeForAbsence(type: AbsenceType): string {
+  switch (type) {
+    case "sickness":
+      return XERO_PAY_ITEM_LABELS.sickness;
+    case "unpaid_leave":
+      return XERO_PAY_ITEM_LABELS.unpaidLeave;
+    case "parental_leave":
+      return XERO_PAY_ITEM_LABELS.parentalLeave;
+    case "annual_leave":
+      return XERO_PAY_ITEM_LABELS.annualLeave;
+    case "duvet_day":
+      return XERO_PAY_ITEM_LABELS.duvetDay;
+    case "toil":
+      return XERO_PAY_ITEM_LABELS.toilTaken;
+    case "bank_holiday":
+      return XERO_PAY_ITEM_LABELS.bankHoliday;
+    default:
+      return ABSENCE_TYPE_LABELS[type];
+  }
+}
+
 /** Display duration for full-day or part-day (hours) absences. */
 export function formatAbsenceDuration(
   days: number,

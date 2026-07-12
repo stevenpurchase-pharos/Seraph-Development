@@ -615,6 +615,54 @@ This agreement is between **{{legalName}}** (t/a {{tradingAs}}) and **{{employee
   await prisma.absenceRequest.create({
     data: {
       organizationId: pharos.id,
+      employeeId: employee.id,
+      type: "sickness",
+      status: "approved",
+      startDate: new Date("2026-07-06"),
+      endDate: new Date("2026-07-07"),
+      days: 2,
+      reason: "Migraine",
+      decidedById: manager.id,
+      decidedAt: new Date("2026-07-07"),
+    },
+  });
+
+  await prisma.absenceRequest.create({
+    data: {
+      organizationId: pharos.id,
+      employeeId: "user-pharos-lettings-1",
+      type: "unpaid_leave",
+      status: "approved",
+      startDate: new Date("2026-07-10"),
+      endDate: new Date("2026-07-10"),
+      days: 1,
+      reason: "Personal appointment",
+      decidedById: manager.id,
+      decidedAt: new Date("2026-07-08"),
+    },
+  });
+
+  await prisma.absenceRequest.create({
+    data: {
+      organizationId: pharos.id,
+      employeeId: "user-pharos-accounts-2",
+      type: "toil",
+      status: "approved",
+      startDate: new Date("2026-07-09"),
+      endDate: new Date("2026-07-09"),
+      days: 0.4,
+      hours: 3,
+      startTime: "09:00",
+      endTime: "12:00",
+      reason: "TOIL morning after month-end",
+      decidedById: "user-pharos-accounts-1",
+      decidedAt: new Date("2026-07-08"),
+    },
+  });
+
+  await prisma.absenceRequest.create({
+    data: {
+      organizationId: pharos.id,
       employeeId: "user-pharos-pm-1",
       type: "annual_leave",
       status: "approved",

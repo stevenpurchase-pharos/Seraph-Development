@@ -10,6 +10,8 @@ import {
 } from "@/components/BankHolidaysPanel";
 import { AbsenceActions } from "@/components/AbsenceWidgets";
 import { LeaveBalancesPanel } from "@/components/LeaveBalancesPanel";
+import { AccountCard } from "@/components/AccountCard";
+import { EmploymentCard } from "@/components/EmploymentCard";
 import { getSession } from "@/lib/auth";
 import { prisma } from "@/lib/db";
 import { syncBankHolidayDeductions } from "@/lib/bankHolidays";
@@ -17,8 +19,6 @@ import { getLeaveBalances } from "@/lib/leaveBalances";
 import { canViewPerson, getTeamMemberIds } from "@/lib/team";
 import {
   ABSENCE_TYPE_LABELS,
-  GENDER_LABELS,
-  USER_ROLE_LABELS,
   bankHolidaysInRange,
   canManageDepartments,
   canManagePayroll,
@@ -29,7 +29,6 @@ import {
   roleAtLeast,
   toDateKey,
   type AbsenceType,
-  type Gender,
   type UserRole,
   type WorkingPatternType,
 } from "@pharos-hr/shared";
@@ -76,6 +75,7 @@ export default async function PersonDetailPage({
 
   const isOwn = session.id === person.id;
   const canEditProfile = isOwn || roleAtLeast(session.role, "hr_admin");
+  const canEditStaffDetails = roleAtLeast(session.role, "hr_admin");
   const canEditPayrollGroup = canManagePayroll(session.role);
   const canEditDepartment = canManageDepartments(session.role);
   const isHr = roleAtLeast(session.role, "hr_admin");
@@ -103,6 +103,18 @@ export default async function PersonDetailPage({
     orderBy: { name: "asc" },
     select: { id: true, name: true, code: true },
   });
+  const managerOptions = canEditStaffDetails
+    ? await prisma.user.findMany({
+        where: {
+          organizationId: session.organizationId,
+          archivedAt: null,
+          isEmployee: true,
+          NOT: { id: person.id },
+        },
+        orderBy: { name: "asc" },
+        select: { id: true, name: true, jobTitle: true },
+      })
+    : [];
 
   const patternSummary = describeWorkingPattern({
     type: person.workingPatternType as WorkingPatternType,
@@ -166,123 +178,58 @@ export default async function PersonDetailPage({
       {leaveBalances ? <LeaveBalancesPanel balances={leaveBalances} /> : null}
 
       <div className="grid" style={{ marginBottom: "1.25rem" }}>
-        <div className="card">
-          <h2>Account</h2>
-          <dl className="detail-list">
-            <div>
-              <dt>Name</dt>
-              <dd>{person.name}</dd>
-            </div>
-            <div>
-              <dt>Email</dt>
-              <dd>{person.email}</dd>
-            </div>
-            <div>
-              <dt>Software role</dt>
-              <dd>{USER_ROLE_LABELS[person.role as UserRole]}</dd>
-            </div>
-            <div>
-              <dt>Job title</dt>
-              <dd>{person.jobTitle ?? "—"}</dd>
-            </div>
-            <div>
-              <dt>Account created</dt>
-              <dd>{format(person.createdAt, "dd MMM yyyy")}</dd>
-            </div>
-          </dl>
-        </div>
+        <AccountCard
+          personId={person.id}
+          canEdit={canEditStaffDetails}
+          createdAt={person.createdAt}
+          role={person.role as UserRole}
+          initial={{
+            name: person.name,
+            email: person.email,
+            jobTitle: person.jobTitle ?? "",
+          }}
+        />
 
         {person.isEmployee ? (
-          <div className="card">
-            <h2>Employment</h2>
-            <dl className="detail-list">
-              <div>
-                <dt>Organisation</dt>
-                <dd>
-                  {person.organization.legalName}
-                  {person.organization.tradingAs
-                    ? ` t/a ${person.organization.tradingAs}`
-                    : ""}
-                </dd>
-              </div>
-              <div>
-                <dt>Manager</dt>
-                <dd>
-                  {person.manager ? (
-                    <Link href={`/people/${person.manager.id}`}>
-                      {person.manager.name}
-                    </Link>
-                  ) : (
-                    "—"
-                  )}
-                </dd>
-              </div>
-              <div>
-                <dt>Start date</dt>
-                <dd>
-                  {person.startDate
-                    ? format(person.startDate, "dd MMM yyyy")
-                    : "—"}
-                </dd>
-              </div>
-              <div>
-                <dt>Continuous employment</dt>
-                <dd>
-                  {person.continuousEmploymentStart
-                    ? format(person.continuousEmploymentStart, "dd MMM yyyy")
-                    : "—"}
-                </dd>
-              </div>
-              <div>
-                <dt>Principal place of work</dt>
-                <dd>{person.principalPlaceOfWork ?? "—"}</dd>
-              </div>
-              <div>
-                <dt>Department</dt>
-                <dd>{person.department?.name ?? "—"}</dd>
-              </div>
-              <div>
-                <dt>Gender</dt>
-                <dd>
-                  {person.gender
-                    ? GENDER_LABELS[person.gender as Gender]
-                    : "—"}
-                </dd>
-              </div>
-              <div>
-                <dt>Payroll group</dt>
-                <dd>{person.payrollGroup?.name ?? "—"}</dd>
-              </div>
-              <div>
-                <dt>FTE</dt>
-                <dd>{person.fte}</dd>
-              </div>
-              <div>
-                <dt>Hours per week</dt>
-                <dd>{person.hoursPerWeek ?? "—"}</dd>
-              </div>
-              <div>
-                <dt>Pro-rata holiday</dt>
-                <dd>
-                  {person.contract
-                    ? `${person.contract.proRataHolidayDays} days`
-                    : "—"}
-                </dd>
-              </div>
-              <div>
-                <dt>Working pattern</dt>
-                <dd>{patternSummary}</dd>
-              </div>
-              <div>
-                <dt>Bank holidays</dt>
-                <dd>
-                  {person.worksBankHolidays
-                    ? "Works bank holidays"
-                    : "Does not work — auto-deducted"}
-                </dd>
-              </div>
-            </dl>
-          </div>
+          <EmploymentCard
+            personId={person.id}
+            canEditPersonal={canEditProfile}
+            canEditManager={canEditStaffDetails}
+            canEditDepartment={canEditDepartment}
+            canEditPayrollGroup={canEditPayrollGroup}
+            managers={managerOptions}
+            departments={departments}
+            payrollGroups={payrollGroups}
+            initial={{
+              name: person.name,
+              email: person.email,
+              jobTitle: person.jobTitle ?? "",
+              managerId: person.managerId ?? "",
+              managerName: person.manager?.name ?? null,
+              organisationLabel: `${person.organization.legalName}${
+                person.organization.tradingAs
+                  ? ` t/a ${person.organization.tradingAs}`
+                  : ""
+              }`,
+              startDate: person.startDate
+                ? format(person.startDate, "yyyy-MM-dd")
+                : "",
+              continuousEmploymentStart: person.continuousEmploymentStart
+                ? format(person.continuousEmploymentStart, "yyyy-MM-dd")
+                : "",
+              principalPlaceOfWork: person.principalPlaceOfWork ?? "",
+              departmentId: person.departmentId ?? "",
+              departmentName: person.department?.name ?? null,
+              gender: person.gender ?? "",
+              payrollGroupId: person.payrollGroupId ?? "",
+              payrollGroupName: person.payrollGroup?.name ?? null,
+              fte: person.fte,
+              hoursPerWeek: person.hoursPerWeek,
+              proRataHolidayDays: person.contract?.proRataHolidayDays ?? null,
+              patternSummary,
+              worksBankHolidays: person.worksBankHolidays,
+            }}
+          />
         ) : null}
       </div>
 
@@ -291,17 +238,10 @@ export default async function PersonDetailPage({
           <PersonalDetailsForm
             personId={person.id}
             canEdit={canEditProfile}
-            canEditPayrollGroup={canEditPayrollGroup}
-            canEditDepartment={canEditDepartment}
-            payrollGroups={payrollGroups}
-            departments={departments}
             initial={{
               dateOfBirth: person.dateOfBirth
                 ? format(person.dateOfBirth, "yyyy-MM-dd")
                 : "",
-              gender: person.gender ?? "",
-              payrollGroupId: person.payrollGroupId ?? "",
-              departmentId: person.departmentId ?? "",
               personalEmail: person.personalEmail ?? "",
               workEmail: person.workEmail ?? person.email,
               personalMobile: person.personalMobile ?? "",
@@ -311,13 +251,6 @@ export default async function PersonDetailPage({
               addressCity: person.addressCity ?? "",
               addressCounty: person.addressCounty ?? "",
               addressPostcode: person.addressPostcode ?? "",
-              principalPlaceOfWork: person.principalPlaceOfWork ?? "",
-              continuousEmploymentStart: person.continuousEmploymentStart
-                ? format(person.continuousEmploymentStart, "yyyy-MM-dd")
-                : "",
-              startDate: person.startDate
-                ? format(person.startDate, "yyyy-MM-dd")
-                : "",
             }}
           />
           <WorkingPatternForm

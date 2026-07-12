@@ -8,8 +8,7 @@ export function middleware(request: NextRequest) {
 
   if (
     publicPaths.some((p) => pathname.startsWith(p)) ||
-    pathname.startsWith("/_next") ||
-    pathname.startsWith("/uploads")
+    pathname.startsWith("/_next")
   ) {
     return NextResponse.next();
   }

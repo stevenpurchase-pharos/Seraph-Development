@@ -13,6 +13,8 @@
     "lint": "turbo lint",
     "db:generate": "npm run db:generate --workspace=@pharos-hr/web",
     "db:push": "npm run db:push --workspace=@pharos-hr/web",
+    "db:migrate": "npm run db:migrate --workspace=@pharos-hr/web",
+    "db:migrate:dev": "npm run db:migrate:dev --workspace=@pharos-hr/web",
     "db:seed": "npm run db:seed --workspace=@pharos-hr/web"
   },
   "devDependencies": {

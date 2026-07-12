@@ -4,9 +4,36 @@ import { prisma } from "./db";
 import type { UserRole } from "@pharos-hr/shared";
 import { roleAtLeast } from "@pharos-hr/shared";
 
-const JWT_SECRET = new TextEncoder().encode(
-  process.env.JWT_SECRET ?? "pharos-hr-dev-secret-change-in-production"
-);
+function resolveJwtSecret(): Uint8Array {
+  const secret = process.env.JWT_SECRET?.trim();
+  // Cloud Run sets K_SERVICE on the running revision. Skip strict checks during
+  // `next build` / local Docker image builds.
+  const requireStrong =
+    Boolean(process.env.K_SERVICE) ||
+    process.env.REQUIRE_JWT_SECRET === "1";
+
+  if (requireStrong) {
+    if (!secret || secret.length < 32) {
+      throw new Error(
+        "JWT_SECRET must be set to a strong value (32+ chars) in production"
+      );
+    }
+    if (
+      secret === "change-me-in-production" ||
+      secret === "pharos-hr-dev-secret-change-in-production" ||
+      secret.startsWith("build-time-placeholder")
+    ) {
+      throw new Error(
+        "JWT_SECRET must not use a development/build placeholder in production"
+      );
+    }
+  }
+  return new TextEncoder().encode(
+    secret || "pharos-hr-dev-secret-change-in-production"
+  );
+}
+
+const JWT_SECRET = resolveJwtSecret();
 
 export interface SessionUser {
   id: string;
